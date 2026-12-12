@@ -34,7 +34,8 @@ export function Wishlist({ profile, manifest }: { profile: Profile; manifest: Ma
   const elements = useMemo(() => [...new Set(catalog.map((c) => c.def.dm))].filter((d): d is number => !!d && !!manifest.damage?.[d]), [catalog, manifest]);
   const allPerks = useMemo(() => {
     const m = new Map<string, number>();
-    for (const c of catalog) c.colHashes.forEach((col, i) => col.forEach((h, j) => { if (!m.has(c.cols[i][j])) m.set(c.cols[i][j], h); }));
+    // エキゾ武器にしか出ないパークは候補に出さない
+    for (const c of catalog) if (c.def.t !== 6) c.colHashes.forEach((col, i) => col.forEach((h, j) => { if (!m.has(c.cols[i][j])) m.set(c.cols[i][j], h); }));
     return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], 'ja'));
   }, [catalog]);
 
@@ -58,6 +59,7 @@ export function Wishlist({ profile, manifest }: { profile: Profile; manifest: Ma
   const listPerks = useMemo(() => {
     const m = new Map<string, number>();
     for (const c of catalog) {
+      if (c.def.t === 6) continue;
       if (type && c.def.tn !== type) continue;
       if (element && c.def.dm !== element) continue;
       if (ammo && c.def.am !== ammo) continue;
