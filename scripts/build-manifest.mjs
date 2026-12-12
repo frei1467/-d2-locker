@@ -232,3 +232,22 @@ await writeFile(new URL('version.json', OUT), JSON.stringify({ version, builtAt:
   await writeFile(new URL('builds.json', OUT), JSON.stringify({ format: 1, builds: out }));
 }
 
+
+// ---- 調査: 防具のソケット構成 ----
+if (process.env.DEBUG_ARMOR) {
+  const P = meta.jsonWorldComponentContentPaths;
+  const [en, ps, ja] = await Promise.all([getJson(ROOT + P.en.DestinyInventoryItemDefinition), getJson(ROOT + P.en.DestinyPlugSetDefinition), getJson(ROOT + P.ja.DestinyInventoryItemDefinition)]);
+  const dump = (h) => {
+    const d = en[h];
+    console.log('ARMOR', h, d.displayProperties.name, 'tier', d.inventory?.tierType);
+    (d.sockets?.socketEntries ?? []).forEach((e, i) => {
+      const set = e.reusablePlugSetHash ?? e.randomizedPlugSetHash;
+      const opts = set ? (ps[set]?.reusablePlugItems ?? []).slice(0, 8).map((p) => `${en[p.plugItemHash]?.displayProperties?.name}/${ja[p.plugItemHash]?.displayProperties?.name}`) : [];
+      const init = en[e.singleInitialItemHash];
+      console.log('  S', i, init?.displayProperties?.name, init?.plug?.plugCategoryIdentifier, set ? 'set' : '', opts.join(', '));
+    });
+  };
+  dump(3153400267);
+  const exClass = Object.entries(en).find(([, d]) => d.displayProperties?.name === 'Stoicism' && d.itemType === 2);
+  if (exClass) dump(exClass[0]);
+}
