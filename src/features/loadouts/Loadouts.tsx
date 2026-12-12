@@ -3,10 +3,12 @@ import { BUCKETS, CLASS_NAMES, WEAPON_BUCKETS } from '../../config';
 import { applyArmorMods, applySubclass, equipItems } from '../../api/actions';
 import { planStatMods } from '../../mods';
 import { loadouts } from '../../store';
+import type { OptResult } from '../../optimizer/core';
 import type { Item, Manifest, Profile, SavedLoadout } from '../../types';
 import { Icon, StatLine } from '../../ui';
 import { LOADOUT_SLOTS, LoadoutEditor } from './LoadoutEditor';
 import { Optimizer } from './Optimizer';
+import { QuickBuild } from './QuickBuild';
 import { SubclassSummary } from './SubclassEditor';
 
 interface Props { profile: Profile; manifest: Manifest; onChanged: () => void }
@@ -21,7 +23,7 @@ export function Loadouts({ profile, manifest, onChanged }: Props) {
   const [charId, setCharId] = useState(profile.characters[0]?.id ?? '');
   const char = profile.characters.find((c) => c.id === charId);
   const classType = char?.classType ?? 0;
-  const [view, setView] = useState<'list' | 'optimizer'>('list');
+  const [view, setView] = useState<'list' | 'quick' | 'optimizer'>('list');
   const [saved, setSaved] = useState<SavedLoadout[]>(loadouts.all());
   const [editing, setEditing] = useState<SavedLoadout | null>(null);
   const [status, setStatus] = useState('');
@@ -55,6 +57,16 @@ export function Loadouts({ profile, manifest, onChanged }: Props) {
     return s ? { hash: s.hash, plugs: (s.sockets ?? []).map((x) => [x.index, x.plug] as [number, number]) } : undefined;
   };
 
+  const saveResult = (r: OptResult, name: string) => {
+    const weapons = profile.items.filter((i) => i.owner === charId && i.equipped && WEAPON_BUCKETS.includes(i.slot)).map((i) => i.id);
+    const armorItems = r.ids.map((id) => profile.items.find((i) => i.id === id)!).filter(Boolean);
+    setEditing(blank([...weapons, ...r.ids], { name, mods: r.mods, subclass: currentSubclass(), armorMods: planStatMods(manifest, armorItems, r.mods) }));
+  };
+  const equipResult = (r: OptResult) => {
+    const armorItems = r.ids.map((id) => profile.items.find((i) => i.id === id)!).filter(Boolean);
+    equip(r.ids, { armorMods: planStatMods(manifest, armorItems, r.mods) });
+  };
+
   const mine = saved.filter((l) => l.classType === classType);
 
   return (
@@ -67,7 +79,8 @@ export function Loadouts({ profile, manifest, onChanged }: Props) {
         </div>
         <div class="row">
           <button class={view === 'list' ? 'on' : ''} onClick={() => setView('list')}>ロードアウト</button>
-          <button class={view === 'optimizer' ? 'on' : ''} onClick={() => setView('optimizer')}>防具の最適化</button>
+          <button class={view === 'quick' ? 'on' : ''} onClick={() => setView('quick')}>かんたん作成</button>
+          <button class={view === 'optimizer' ? 'on' : ''} onClick={() => setView('optimizer')}>詳細な最適化</button>
         </div>
       </div>
       {status && <p class="status">{status}</p>}
@@ -118,17 +131,14 @@ export function Loadouts({ profile, manifest, onChanged }: Props) {
         </>
       )}
 
+      {view === 'quick' && (
+        <QuickBuild key={classType} profile={profile} manifest={manifest} classType={classType} characterId={charId}
+          onSave={(r, name) => saveResult(r, `${CLASS_NAMES[classType]} ${name}`)} onEquip={equipResult} />
+      )}
+
       {view === 'optimizer' && (
         <Optimizer key={classType} profile={profile} manifest={manifest} classType={classType}
-          onSave={(r) => {
-            const weapons = profile.items.filter((i) => i.owner === charId && i.equipped && WEAPON_BUCKETS.includes(i.slot)).map((i) => i.id);
-            const armorItems = r.ids.map((id) => profile.items.find((i) => i.id === id)!).filter(Boolean);
-            setEditing(blank([...weapons, ...r.ids], { name: `${CLASS_NAMES[classType]} ロードアウト`, mods: r.mods, subclass: currentSubclass(), armorMods: planStatMods(manifest, armorItems, r.mods) }));
-          }}
-          onEquip={(r) => {
-            const armorItems = r.ids.map((id) => profile.items.find((i) => i.id === id)!).filter(Boolean);
-            equip(r.ids, { armorMods: planStatMods(manifest, armorItems, r.mods) });
-          }} />
+          onSave={(r) => saveResult(r, `${CLASS_NAMES[classType]} ロードアウト`)} onEquip={equipResult} />
       )}
 
       {editing && (
