@@ -36,7 +36,7 @@ export interface Profile { characters: Character[]; items: Item[]; membershipTyp
 
 export interface SavedLoadout {
   id: string; name: string; classType: number; itemIds: string[];
-  stats?: number[]; note?: string; createdAt: string;
+  stats?: number[]; mods?: number[]; note?: string; createdAt: string;
 }
 
 export interface Wish {

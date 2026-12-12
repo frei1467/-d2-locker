@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { getToken, handleRedirect, logout, startLogin } from './api/auth';
 import { AuthError } from './api/bungie';
 import { loadMembership, loadProfile } from './api/profile';
-import { Loadouts } from './features/Loadouts';
+import { Loadouts } from './features/loadouts/Loadouts';
 import { Weapons } from './features/Weapons';
 import { Wishlist } from './features/Wishlist';
 import { VaultCleanup } from './features/VaultCleanup';
