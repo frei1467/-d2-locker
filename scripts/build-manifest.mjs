@@ -248,6 +248,16 @@ if (process.env.DEBUG_ARMOR) {
     });
   };
   dump(3153400267);
+  for (const n of ['Gunner', 'Paragon']) {
+    const hit = Object.entries(en).filter(([, d]) => d.displayProperties?.name === n && d.plug).slice(0, 2);
+    for (const [h, d] of hit) console.log('ARCH', n, h, d.plug.plugCategoryIdentifier, JSON.stringify(d.investmentStats), d.itemType);
+  }
+  const ex = en[3153400267];
+  for (const i of [7, 8, 9]) {
+    const e = ex.sockets.socketEntries[i]; const set = e.reusablePlugSetHash ?? e.randomizedPlugSetHash;
+    const p = (ps[set]?.reusablePlugItems ?? []).slice(0, 3).map((x) => en[x.plugItemHash]);
+    console.log('STATPLUG', i, p.map((d) => `${d?.plug?.plugCategoryIdentifier}:${JSON.stringify(d?.investmentStats)}`).join(' | '));
+  }
   const exClass = Object.entries(en).find(([, d]) => d.displayProperties?.name === 'Stoicism' && d.itemType === 2);
   if (exClass) dump(exClass[0]);
 }
