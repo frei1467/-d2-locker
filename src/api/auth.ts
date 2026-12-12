@@ -1,4 +1,4 @@
-import { BUNGIE, CLIENT_ID } from '../config';
+import { API_KEY, BUNGIE, CLIENT_ID } from '../config';
 
 const TOKEN_KEY = 'd2l.token';
 const STATE_KEY = 'd2l.oauthState';
@@ -38,11 +38,13 @@ export async function handleRedirect(): Promise<boolean> {
 
   const res = await fetch(`${BUNGIE}/Platform/App/OAuth/Token/`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-API-Key': API_KEY },
     body: new URLSearchParams({ grant_type: 'authorization_code', code, client_id: CLIENT_ID }),
   });
-  if (!res.ok) throw new Error(`トークン取得に失敗しました (${res.status})`);
-  const j = await res.json();
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok || !j.access_token) {
+    throw new Error(`トークン取得に失敗しました (${res.status} ${j.error ?? ''} ${j.error_description ?? ''})`);
+  }
   const token: Token = { access: j.access_token, expiresAt: Date.now() + j.expires_in * 1000, membershipId: j.membership_id };
   localStorage.setItem(TOKEN_KEY, JSON.stringify(token));
   return true;
