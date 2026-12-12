@@ -59,9 +59,10 @@ for (const lang of LANGS) {
     if (d.redacted || !d.displayProperties?.name) continue;
     const isWeapon = d.itemType === 3;
     const isArmor = d.itemType === 2;
+    const isSubclass = d.itemType === 16;
     const pc = d.plug?.plugCategoryIdentifier;
-    if (!isWeapon && !isArmor && !pc) continue;
-    if (!isWeapon && !isArmor && SKIP_PC.test(pc)) continue;
+    if (!isWeapon && !isArmor && !isSubclass && !pc) continue;
+    if (!isWeapon && !isArmor && !isSubclass && SKIP_PC.test(pc)) continue;
     const o = { n: d.displayProperties.name };
     if (d.displayProperties.icon) o.i = d.displayProperties.icon.replace('/common/destiny2_content/icons/', '');
     if (isWeapon || isArmor) {
@@ -81,9 +82,29 @@ for (const lang of LANGS) {
       }
       const setHash = d.equippingBlock?.equipableItemSetHash;
       if (setHash) o.set = setHash;
+      if (isArmor) {
+        // MODソケット: [ソケット番号, 空のときのプラグ]
+        const ms = [];
+        (d.sockets?.socketEntries ?? []).forEach((e, i) => {
+          const init = e.singleInitialItemHash;
+          if (init && /^enhancements\./.test(items[init]?.plug?.plugCategoryIdentifier ?? '')) ms.push([i, init]);
+        });
+        if (ms.length) o.ms = ms;
+      }
     }
-    if (pc && !isWeapon && !isArmor) {
+    if (isSubclass) {
+      o.y = 16;
+      o.c = d.classType;
+      o.b = d.inventory?.bucketTypeHash;
+      if (d.talentGrid?.hudDamageType) o.dm = d.talentGrid.hudDamageType;
+    }
+    if (pc && !isWeapon && !isArmor && !isSubclass) {
       o.pc = pc;
+      const ec = d.plug?.energyCost?.energyCost;
+      if (ec) o.ec = ec;
+      if (d.displayProperties.description && (/^enhancements\./.test(pc) || /\.(supers|class_abilities|movement|melee|grenades|aspects|fragments)$/.test(pc))) {
+        o.d = d.displayProperties.description;
+      }
       const st = (d.investmentStats || []).filter((s) => !s.isConditionallyActive && s.value).map((s) => [s.statTypeHash, s.value]);
       if (st.length) o.s = st;
       if (d.displayProperties.description && /^(frames|barrels|magazines|origins|intrinsics|scopes|tubes|bowstrings|arrows|blades|guards|hafts|batteries|grips|stocks)/.test(pc)) {
@@ -111,10 +132,12 @@ for (const lang of LANGS) {
     if (t.displayProperties?.name) outDamage[hash] = { n: t.displayProperties.name, i: t.displayProperties.icon ?? '' };
   }
 
-  await writeFile(new URL(`${lang}.json`, OUT), JSON.stringify({ format: 3, version, lang, items: outItems, sets: outSets, damage: outDamage }));
+  await writeFile(new URL(`${lang}.json`, OUT), JSON.stringify({ format: 4, version, lang, items: outItems, sets: outSets, damage: outDamage }));
   const armorOut = Object.values(outItems).filter((o) => o.y === 2);
   console.log(lang, Object.keys(outItems).length, 'items', Object.keys(outSets).length, 'sets',
     'armor', armorOut.length, 'armorWithSet', armorOut.filter((o) => o.set).length,
+    'subclasses', Object.values(outItems).filter((o) => o.y === 16).length,
+    'armorWithModSockets', armorOut.filter((o) => o.ms).length,
     'weaponsWithPerks', Object.values(outItems).filter((o) => o.pk).length);
   if (lang === LANGS[0]) {
     const firstSet = Object.values(sets)[0];
