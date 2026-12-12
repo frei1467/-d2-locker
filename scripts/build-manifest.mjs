@@ -173,11 +173,16 @@ await writeFile(new URL('version.json', OUT), JSON.stringify({ version, builtAt:
     const subName = SUBCLASS_NAME[b.class]?.[b.subclass];
     const sub = find((d) => d.itemType === 16 && d.classType === cls && d.displayProperties?.name === subName)[0];
     if (!sub) unresolved.push(`subclass:${subName}`);
+    // サブクラスのソケットに入れられるプラグの中から名前で探す
+    const allowed = new Set();
+    for (const e of (sub ? en[sub].sockets?.socketEntries : []) ?? []) {
+      const ps = e.reusablePlugSetHash ?? e.randomizedPlugSetHash;
+      for (const p of (ps ? plugSets[ps]?.reusablePlugItems ?? [] : [])) allowed.add(p.plugItemHash);
+      for (const p of e.reusablePlugItems ?? []) allowed.add(p.plugItemHash);
+    }
     const plugs = [];
     for (const n of b.plugs ?? []) {
-      const hits = find((d) => d.displayProperties?.name === n && /\.(supers|class_abilities|movement|melee|grenades|aspects|fragments)$/.test(d.plug?.plugCategoryIdentifier ?? '')
-        && (d.plug.plugCategoryIdentifier.includes(b.subclass) || d.plug.plugCategoryIdentifier.startsWith('shared.'))
-        && (d.plug.plugCategoryIdentifier.startsWith(b.class) || d.plug.plugCategoryIdentifier.startsWith('shared.')));
+      const hits = [...allowed].filter((h) => en[h]?.displayProperties?.name === n);
       if (hits.length) plugs.push(...hits); else unresolved.push(n);
     }
     const exoticArmor = b.exoticArmor ? find((d) => d.itemType === 2 && d.inventory?.tierType === 6 && d.classType === cls && d.displayProperties?.name === b.exoticArmor) : [];
@@ -195,13 +200,12 @@ await writeFile(new URL('version.json', OUT), JSON.stringify({ version, builtAt:
       const pcs = find((d) => d.displayProperties?.name === n).map((h) => `${h}:${en[h].itemType}:${en[h].plug?.plugCategoryIdentifier}`);
       console.log('  candidates', n, pcs.slice(0, 6).join(' | '));
     }
-    if (sub) {
-      const pcs = new Set();
-      for (const e of en[sub].sockets?.socketEntries ?? []) {
+    if (sub && b.subclass === 'stasis') {
+      (en[sub].sockets?.socketEntries ?? []).forEach((e, i) => {
         const ps = e.reusablePlugSetHash ?? e.randomizedPlugSetHash;
-        for (const p of (ps ? plugSets[ps]?.reusablePlugItems ?? [] : [])) pcs.add(en[p.plugItemHash]?.plug?.plugCategoryIdentifier);
-      }
-      console.log('  subclass pcs', [...pcs].join(', '));
+        const first = (ps ? plugSets[ps]?.reusablePlugItems ?? [] : [])[0]?.plugItemHash ?? e.singleInitialItemHash;
+        console.log('  socket', i, en[first]?.displayProperties?.name, en[first]?.plug?.plugCategoryIdentifier);
+      });
     }
   }
   await writeFile(new URL('builds.json', OUT), JSON.stringify({ format: 1, builds: out }));
