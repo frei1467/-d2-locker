@@ -209,3 +209,15 @@ await writeFile(new URL('version.json', OUT), JSON.stringify({ version, builtAt:
   }
   await writeFile(new URL('builds.json', OUT), JSON.stringify({ format: 1, builds: out }));
 }
+
+// ---- 調査: フレームの対チャンピオン情報がどこにあるか ----
+if (process.env.DEBUG_FRAMES) {
+  const en = await getJson(ROOT + meta.jsonWorldComponentContentPaths.en.DestinyInventoryItemDefinition);
+  const sp = await getJson(ROOT + meta.jsonWorldComponentContentPaths.en.DestinySandboxPerkDefinition);
+  for (const name of ['Rapid-Fire Frame', 'Precision Frame', 'Aggressive Frame', 'Support Frame', 'Heavy Burst']) {
+    const hits = Object.entries(en).filter(([, d]) => d.displayProperties?.name === name && d.plug?.plugCategoryIdentifier === 'intrinsics').slice(0, 2);
+    for (const [h, d] of hits) {
+      console.log('FRAME', name, h, JSON.stringify({ desc: d.displayProperties.description, breakerType: d.breakerType, breakerTypeHash: d.breakerTypeHash, perks: (d.perks ?? []).map((p) => sp[p.perkHash]?.displayProperties?.name + '|' + sp[p.perkHash]?.displayProperties?.description?.slice(0, 80)), traitIds: d.traitIds, tooltip: d.tooltipNotifications?.map((t) => t.displayString) }).slice(0, 900));
+    }
+  }
+}
