@@ -1,0 +1,92 @@
+import { ARMOR_BUCKETS, ARMOR_MOD_PC, PERK_PC, STAT_HASHES, WEAPON_BUCKETS } from '../config';
+import type { Character, Item, Manifest, Profile } from '../types';
+import { getToken } from './auth';
+import { bungie } from './bungie';
+
+// 100 Profiles, 102 ProfileInventories, 200 Characters, 201 CharacterInventories,
+// 205 CharacterEquipment, 300 ItemInstances, 304 ItemStats, 305 ItemSockets, 310 ItemReusablePlugs
+const COMPONENTS = '100,102,200,201,205,300,304,305,310';
+
+export async function loadMembership(): Promise<{ membershipType: number; membershipId: string }> {
+  const r = await bungie<any>('/User/GetMembershipsForCurrentUser/');
+  const list: any[] = r.destinyMemberships ?? [];
+  if (!list.length) throw new Error('Destiny 2のアカウントが見つかりません');
+  const primary = list.find((m) => m.membershipId === r.primaryMembershipId)
+    ?? list.find((m) => m.crossSaveOverride === m.membershipType || !m.crossSaveOverride)
+    ?? list[0];
+  return { membershipType: primary.membershipType, membershipId: primary.membershipId };
+}
+
+export async function loadProfile(m: Manifest, mem?: { membershipType: number; membershipId: string }): Promise<Profile> {
+  if (!getToken()) throw new Error('未ログインです');
+  const { membershipType, membershipId } = mem ?? (await loadMembership());
+  const r = await bungie<any>(`/Destiny2/${membershipType}/Profile/${membershipId}/?components=${COMPONENTS}`);
+
+  const characters: Character[] = Object.values<any>(r.characters?.data ?? {}).map((c) => ({
+    id: c.characterId, classType: c.classType, light: c.light, emblem: c.emblemPath,
+  })).sort((a, b) => a.classType - b.classType);
+
+  const comp = r.itemComponents ?? {};
+  const instances = comp.instances?.data ?? {};
+  const stats = comp.stats?.data ?? {};
+  const sockets = comp.sockets?.data ?? {};
+  const reusable = comp.reusablePlugs?.data ?? {};
+
+  const items: Item[] = [];
+  const add = (raw: any, owner: string, equipped: boolean) => {
+    if (!raw.itemInstanceId) return;
+    const def = m.items[raw.itemHash];
+    if (!def || (def.y !== 2 && def.y !== 3)) return;
+    const slot = def.b ?? raw.bucketHash;
+    if (!ARMOR_BUCKETS.includes(slot) && !WEAPON_BUCKETS.includes(slot)) return;
+    const inst = instances[raw.itemInstanceId] ?? {};
+    const item: Item = {
+      id: raw.itemInstanceId,
+      hash: raw.itemHash,
+      def,
+      owner,
+      equipped,
+      locked: (raw.state & 1) === 1,
+      power: inst.primaryStat?.value ?? 0,
+      gearTier: inst.gearTier ?? 0,
+      slot,
+    };
+    const sk: any[] = sockets[raw.itemInstanceId]?.sockets ?? [];
+    if (def.y === 3) {
+      const opts = reusable[raw.itemInstanceId]?.plugs ?? {};
+      const cols: number[][] = [];
+      sk.forEach((s, i) => {
+        const hashes = new Set<number>();
+        if (s.plugHash) hashes.add(s.plugHash);
+        for (const p of opts[i] ?? []) hashes.add(p.plugItemHash);
+        const perks = [...hashes].filter((h) => PERK_PC.test(m.items[h]?.pc ?? ''));
+        if (perks.length) cols.push(perks);
+      });
+      item.perkColumns = cols;
+    } else {
+      const st = stats[raw.itemInstanceId]?.stats ?? {};
+      const base = STAT_HASHES.map((h) => st[h]?.value ?? 0);
+      // 装着中のMODによる増減を差し引いて素のステータスにする
+      for (const s of sk) {
+        const plug = s.plugHash && s.isEnabled !== false ? m.items[s.plugHash] : undefined;
+        if (!plug?.pc || !ARMOR_MOD_PC.test(plug.pc) || !plug.s) continue;
+        for (const [h, v] of plug.s) {
+          const i = STAT_HASHES.indexOf(h);
+          if (i >= 0) base[i] = Math.max(0, base[i] - v);
+        }
+      }
+      item.stats = base;
+    }
+    items.push(item);
+  };
+
+  for (const raw of r.profileInventory?.data?.items ?? []) add(raw, 'vault', false);
+  for (const [cid, inv] of Object.entries<any>(r.characterInventories?.data ?? {})) {
+    for (const raw of inv.items) add(raw, cid, false);
+  }
+  for (const [cid, inv] of Object.entries<any>(r.characterEquipment?.data ?? {})) {
+    for (const raw of inv.items) add(raw, cid, true);
+  }
+
+  return { characters, items, membershipType, membershipId };
+}
