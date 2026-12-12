@@ -64,6 +64,7 @@ export async function loadProfile(m: Manifest, mem?: { membershipType: number; m
         if (perks.length) cols.push(perks);
       });
       item.perkColumns = cols;
+      item.frame = sk.map((s) => s.plugHash).find((h) => h && m.items[h]?.pc === 'intrinsics');
     } else {
       const st = stats[raw.itemInstanceId]?.stats ?? {};
       const base = STAT_HASHES.map((h) => st[h]?.value ?? 0);

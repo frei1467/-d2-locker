@@ -54,3 +54,6 @@ details summary { cursor: pointer; color: var(--muted); font-size: .85rem; }
 .perk-btn.on { background: #1d3550; border-color: var(--accent); color: var(--text); font-weight: 700; }
 .editor { position: sticky; top: 52px; z-index: 1; max-height: 75vh; overflow-y: auto; border-color: var(--accent); }
 header nav button { padding: 6px 8px; font-size: .85rem; }
+.group { margin-bottom: 6px; }
+.group-head { width: 100%; display: flex; justify-content: space-between; background: var(--panel); text-align: left; font-weight: 600; }
+.group .list { margin-top: 6px; }

@@ -44,3 +44,6 @@ export const TIER_EXOTIC = 6;
 export const PERK_PC = /^(barrels|tubes|bowstrings|blades|scopes|hafts|magazines|magazines_gl|arrows|batteries|guards|grips|stocks|frames|origins)$/;
 /** 防具MOD(ステータス計算時に差し引く) */
 export const ARMOR_MOD_PC = /^enhancements\./;
+
+/** 属性の並び順: キネティック, アーク, ソーラー, ボイド, ステイシス, ストランド */
+export const DAMAGE_ORDER = [3373582085, 2303181850, 1847026933, 3454344768, 151347233, 3949783978];

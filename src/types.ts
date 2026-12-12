@@ -24,6 +24,8 @@ export interface Item {
   gearTier: number;
   slot: number;            // bucketTypeHash of real slot
   damageType?: number;
+  /** 武器: アーキタイプ(内在パーク) */
+  frame?: number;
   /** 武器: 各列で選べるパーク(現在のプラグ含む) */
   perkColumns?: number[][];
   /** 防具: MODを除いたステータス(STATS順) */
