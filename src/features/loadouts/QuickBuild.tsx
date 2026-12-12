@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'preact/hooks';
 import { ARMOR_BUCKETS, SLOT_NAMES, TIER_EXOTIC } from '../../config';
-import type { ExoticMode, OptResult, StatRule } from '../../optimizer/core';
+import type { ExoticMode, OptResult, SetReq, StatRule } from '../../optimizer/core';
 import { runOptimizer } from '../../optimizer/run';
 import type { Manifest, Profile } from '../../types';
 import { Icon, ItemTile, StatLine } from '../../ui';
 import { ExoticPicker } from './ExoticPicker';
+import { SetPicker } from './SetPicker';
 
 // ステータス番号: 0 武器, 1 体力, 2 クラス, 3 グレネード, 4 スーパー, 5 近接
 interface Preset { key: string; name: string; desc: string; focus: number[]; priority: number[] }
@@ -33,6 +34,7 @@ export function QuickBuild({ profile, manifest, classType, characterId, onSave, 
   const equippedExotic = armor.find((a) => a.owner === characterId && a.equipped && a.def.t === TIER_EXOTIC);
   const [exotic, setExotic] = useState<ExoticMode>(equippedExotic ? { kind: 'item', hash: equippedExotic.hash } : { kind: 'any' });
   const [modBudget, setModBudget] = useState(5);
+  const [setReqs, setSetReqs] = useState<SetReq[]>([]);
   const [selected, setSelected] = useState<string[]>(PRESETS.map((p) => p.key));
   const [progress, setProgress] = useState<string | null>(null);
   const [built, setBuilt] = useState<Built[]>([]);
@@ -45,7 +47,7 @@ export function QuickBuild({ profile, manifest, classType, characterId, onSave, 
     setBuilt([]); setAlt({});
     for (const p of PRESETS.filter((x) => selected.includes(x.key))) {
       setProgress(`${p.name} を計算中…`);
-      const base = { slots: ARMOR_BUCKETS, items, priority: p.priority, setReqs: [], exotic, pinned: {}, excluded: [], modBudget, limit: 3 };
+      const base = { slots: ARMOR_BUCKETS, items, priority: p.priority, setReqs, exotic, pinned: {}, excluded: [], modBudget, limit: 3 };
       let r = await runOptimizer({ ...base, rules: rulesFor(p, true) });
       let relaxed = false;
       // 届かないときは最低値を外して、できるだけ近い組み合わせを出す
@@ -74,6 +76,7 @@ export function QuickBuild({ profile, manifest, classType, characterId, onSave, 
             {[0, 1, 2, 3, 4, 5].map((n) => <option value={n}>{n}個まで</option>)}
           </select>
         </div>
+        <SetPicker armor={armor} manifest={manifest} value={setReqs} onChange={setSetReqs} />
         <button class="primary wide" disabled={!!progress || !selected.length} onClick={build}>{progress ?? 'おすすめを作る'}</button>
       </div>
 

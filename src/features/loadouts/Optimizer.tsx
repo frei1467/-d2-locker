@@ -4,6 +4,7 @@ import type { ExoticMode, OptInput, OptResult, SetReq, StatRule } from '../../op
 import type { Manifest, Profile } from '../../types';
 import { ItemTile, StatLine } from '../../ui';
 import { ExoticPicker } from './ExoticPicker';
+import { SetPicker } from './SetPicker';
 
 const PREF_KEY = 'd2l.optimizer';
 interface Prefs { rules: StatRule[]; priority: number[]; modBudget: number }
@@ -15,11 +16,6 @@ export function Optimizer({ profile, manifest, classType, onSave, onEquip }: {
   onSave: (r: OptResult) => void; onEquip: (r: OptResult) => void;
 }) {
   const armor = useMemo(() => profile.items.filter((i) => i.stats && (i.def.c === classType || i.def.c === 3)), [profile, classType]);
-  const sets = useMemo(() => {
-    const m = new Map<number, number>();
-    for (const a of armor) if (a.def.set) m.set(a.def.set, (m.get(a.def.set) ?? 0) + 1);
-    return [...m.entries()].filter(([, n]) => n >= 2).map(([h]) => h);
-  }, [armor]);
 
   const [prefs, setPrefsState] = useState<Prefs>(loadPrefs);
   const setPrefs = (p: Prefs) => { setPrefsState(p); localStorage.setItem(PREF_KEY, JSON.stringify(p)); };
@@ -93,24 +89,7 @@ export function Optimizer({ profile, manifest, classType, onSave, onEquip }: {
         </div>
         <p class="muted">最大値を超えた分は評価に入れません。無視したステータスは評価にも絞り込みにも使いません。</p>
 
-        <div class="row between"><h2>セット効果</h2>
-          {setReqs.length < 2 && sets.length > 0 && <button class="ghost" onClick={() => setSetReqs([...setReqs, { set: sets[0], count: 2 }])}>+ 追加</button>}
-        </div>
-        {sets.length === 0 && <p class="muted">2部位以上そろうセット防具がありません</p>}
-        {setReqs.map((r, idx) => (
-          <div>
-            <div class="row">
-              <select value={r.set} onChange={(e) => { const a = [...setReqs]; a[idx] = { ...r, set: Number(e.currentTarget.value) }; setSetReqs(a); }}>
-                {sets.map((h) => <option value={h}>{manifest.sets[h]?.n ?? h}</option>)}
-              </select>
-              <select value={r.count} onChange={(e) => { const a = [...setReqs]; a[idx] = { ...r, count: Number(e.currentTarget.value) }; setSetReqs(a); }}>
-                <option value={2}>2部位</option><option value={4}>4部位</option>
-              </select>
-              <button class="ghost" onClick={() => setSetReqs(setReqs.filter((_, i) => i !== idx))}>✕</button>
-            </div>
-            {manifest.sets[r.set]?.p.filter((p) => p.c <= r.count).map((p) => <div class="tile-sub">{p.c}部位: <strong>{p.n}</strong> {p.d}</div>)}
-          </div>
-        ))}
+        <SetPicker armor={armor} manifest={manifest} value={setReqs} onChange={setSetReqs} />
 
         <label>ステータスMOD(+10)の自動割り当て: {prefs.modBudget}個
           <input type="range" min={0} max={5} value={prefs.modBudget} onInput={(e) => setPrefs({ ...prefs, modBudget: Number(e.currentTarget.value) })} />
