@@ -173,7 +173,7 @@ export function VaultCleanup({ profile, manifest }: { profile: Profile; manifest
               <>
                 {head}{slotHead}
                 <div class={['card', cand ? 'cand' : '', tagMap[it.id] === 'junk' ? 'junk' : ''].join(' ')}>
-                  <ItemTile item={it} extra={<div class="tile-sub">{ownerLabel(it, profile.characters)}{tagMap[it.id] === 'keep' ? <span class="badge">残す</span> : null}{used.has(it.id) ? <span class="badge">ロードアウト使用中</span> : null}</div>} />
+                  <ItemTile item={it} extra={<div class="tile-sub">{ownerLabel(it, profile.characters)}{it.equipped ? '(装備中)' : ''}{tagMap[it.id] === 'keep' ? <span class="badge">残す</span> : null}{used.has(it.id) ? <span class="badge">ロードアウト使用中</span> : null}</div>} />
                   <div class="armor-key">
                     <span class="tag-arch">{key.arch || '—'}</span>
                     <span>第3: <strong>{statName(key.third)}</strong></span>
