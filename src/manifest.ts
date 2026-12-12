@@ -2,7 +2,7 @@ import { get, set } from 'idb-keyval';
 import type { Manifest } from './types';
 
 /** 軽量マニフェストの形式。項目を増やしたら上げてキャッシュを無効にする */
-const FORMAT = 7;
+const FORMAT = 8;
 
 /** 軽量マニフェストを読み込む。バージョンが同じならIndexedDBのキャッシュを使う。 */
 export async function loadManifest(lang = 'ja'): Promise<Manifest> {

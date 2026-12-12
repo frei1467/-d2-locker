@@ -9,20 +9,22 @@ const AMMO = ['', 'プライマリ', 'スペシャル', 'ヘビー'];
 const LIMIT = 40;
 
 function buildCatalog(m: Manifest): CatalogWeapon[] {
-  const seen = new Set<string>();
-  const out: CatalogWeapon[] = [];
+  // 同名の武器はシーズンごとに別定義があるので、一番新しい版(定義の追加順が最後のもの)だけを残す
+  const latest = new Map<string, [string, DefItem]>();
   for (const [h, d] of Object.entries(m.items)) {
     if (d.y !== 3 || !d.pk || !d.cl || (d.t ?? 0) < 5) continue;
-    const colHashes = d.pk.map((col) => {
+    const cur = latest.get(d.n);
+    if (!cur || (d.ix ?? 0) > (cur[1].ix ?? 0)) latest.set(d.n, [h, d]);
+  }
+  const out: CatalogWeapon[] = [];
+  for (const [h, d] of latest.values()) {
+    const colHashes = d.pk!.map((col) => {
       // 強化版などの同名パークは1つにまとめる
       const byName = new Map<string, number>();
       for (const p of col) { const n = m.items[p]?.n; if (n && !byName.has(n)) byName.set(n, p); }
       return [...byName.values()];
     });
     const cols = colHashes.map((c) => c.map((p) => m.items[p].n));
-    const key = d.n + '|' + JSON.stringify(cols);
-    if (seen.has(key)) continue;
-    seen.add(key);
     out.push({ hash: Number(h), def: d, cols, colHashes, search: norm(`${d.n} ${d.tn ?? ''}`) });
   }
   return out.sort((a, b) => a.def.n.localeCompare(b.def.n, 'ja'));

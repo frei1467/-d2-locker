@@ -1,7 +1,7 @@
 export interface DefItem {
   n: string; i?: string; y?: number; t?: number; c?: number; b?: number; tn?: string;
   set?: number; pc?: string; s?: [number, number][]; d?: string;
-  dm?: number; am?: number; cl?: number; pk?: number[][]; bk?: number;
+  dm?: number; am?: number; cl?: number; pk?: number[][]; bk?: number; ix?: number; wm?: string;
   /** 防具のMODソケット [番号, 空プラグ] */ ms?: [number, number][]; ec?: number;
 }
 export interface DefSet { n: string; p: { c: number; n: string; d: string }[] }

@@ -87,6 +87,8 @@ for (const lang of LANGS) {
         if (d.defaultDamageTypeHash) o.dm = d.defaultDamageTypeHash;
         if (d.equippingBlock?.ammoType) o.am = d.equippingBlock.ammoType;
         if (d.collectibleHash) o.cl = 1;
+        if (d.index) o.ix = d.index;  // 定義の追加順(大きいほど新しい版)
+        if (d.iconWatermark) o.wm = d.iconWatermark.replace('/common/destiny2_content/icons/', '');
         // 武器自体の指定がなければ、フレーム(内在パーク)から判定
         let bk = d.breakerType || 0;
         if (!bk) {
@@ -160,7 +162,7 @@ for (const lang of LANGS) {
     if (b.enumValue && b.displayProperties?.name) outBreakers[b.enumValue] = { n: b.displayProperties.name, i: b.displayProperties.icon ?? '' };
   }
 
-  await writeFile(new URL(`${lang}.json`, OUT), JSON.stringify({ format: 7, version, lang, items: outItems, sets: outSets, damage: outDamage, breakers: outBreakers }));
+  await writeFile(new URL(`${lang}.json`, OUT), JSON.stringify({ format: 8, version, lang, items: outItems, sets: outSets, damage: outDamage, breakers: outBreakers }));
   const armorOut = Object.values(outItems).filter((o) => o.y === 2);
   console.log(lang, Object.keys(outItems).length, 'items', Object.keys(outSets).length, 'sets',
     'armor', armorOut.length, 'armorWithSet', armorOut.filter((o) => o.set).length,
