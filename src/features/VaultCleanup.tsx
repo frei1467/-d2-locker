@@ -85,6 +85,10 @@ export function VaultCleanup({ profile, manifest }: { profile: Profile; manifest
   const [vaultOnly, setVaultOnly] = useState(false);
   const [hideLocked, setHideLocked] = useState(false);
   const [candOnly, setCandOnly] = useState(false);
+  const [archF, setArchF] = useState('');
+  const [thirdF, setThirdF] = useState(-1);
+  const [tuneF, setTuneF] = useState(-1);
+  const [slotF, setSlotF] = useState(0);
   const [cls, setCls] = useState(profile.characters[0]?.classType ?? 0);
   const [tagMap, setTagMap] = useState<Record<string, Tag>>(tagStore.all());
   const [busy, setBusy] = useState('');
@@ -102,13 +106,17 @@ export function VaultCleanup({ profile, manifest }: { profile: Profile; manifest
     const list = profile.items.filter((i) => i.stats && !isExoticClass(i) && i.def.c === cls && visible(i) && (!candOnly || isCand(i)));
     const setName = (i: Item) => (i.def.t === TIER_EXOTIC ? '￿エキゾ' : i.def.set ? manifest.sets[i.def.set]?.n ?? '' : '￾セットなし');
     const keyOf = new Map(list.map((i) => [i.id, armorKey(i, manifest)]));
-    return list.sort((a, b) => {
+    return list.filter((i) => {
+      const k = keyOf.get(i.id)!;
+      return (!archF || k.arch === archF) && (thirdF < 0 || k.third === thirdF) && (tuneF < 0 || k.tuning === tuneF) && (!slotF || i.slot === slotF);
+    }).sort((a, b) => {
       const ka = keyOf.get(a.id)!, kb = keyOf.get(b.id)!;
       return setName(a).localeCompare(setName(b), 'ja') || ARMOR_BUCKETS.indexOf(a.slot) - ARMOR_BUCKETS.indexOf(b.slot)
         || ka.arch.localeCompare(kb.arch, 'ja') || (ka.third ?? 9) - (kb.third ?? 9) || (ka.tuning ?? 9) - (kb.tuning ?? 9)
         || b.gearTier - a.gearTier || total(b) - total(a);
     }).map((i) => ({ item: i, key: keyOf.get(i.id)!, group: setName(i).replace(/^[￿￾]/, '') }));
-  }, [profile, manifest, cls, vaultOnly, hideLocked, candOnly, tagMap, armorCands]);
+  }, [profile, manifest, cls, vaultOnly, hideLocked, candOnly, tagMap, armorCands, archF, thirdF, tuneF, slotF]);
+  const archetypes = useMemo(() => [...new Set(profile.items.filter((i) => i.stats && i.def.c === cls && !isExoticClass(i)).map((i) => armorKey(i, manifest).arch))].filter((a) => a && !a.startsWith('(')).sort((a, b) => a.localeCompare(b, 'ja')), [profile, manifest, cls]);
 
   const exoticClass = useMemo(() => profile.items.filter((i) => isExoticClass(i) && i.def.c === cls && visible(i))
     .sort((a, b) => (a.exoticPerks ?? []).map((h) => manifest.items[h]?.n).join().localeCompare((b.exoticPerks ?? []).map((h) => manifest.items[h]?.n).join(), 'ja')),
@@ -157,6 +165,23 @@ export function VaultCleanup({ profile, manifest }: { profile: Profile; manifest
           <label class="check"><input type="checkbox" checked={hideLocked} onChange={(e) => setHideLocked(e.currentTarget.checked)} /> ロック中を隠す</label>
           {kind === 'armor' && <label class="check"><input type="checkbox" checked={candOnly} onChange={(e) => setCandOnly(e.currentTarget.checked)} /> 分解候補のみ</label>}
         </div>
+        {kind === 'armor' && (
+          <div class="row">
+            <select value={archF} onChange={(e) => setArchF(e.currentTarget.value)}>
+              <option value="">全アーキタイプ</option>{archetypes.map((a) => <option>{a}</option>)}
+            </select>
+            <select value={thirdF} onChange={(e) => setThirdF(Number(e.currentTarget.value))}>
+              <option value={-1}>第3: すべて</option>{STATS.map((st, i) => <option value={i}>第3: {st.name}</option>)}
+            </select>
+            <select value={tuneF} onChange={(e) => setTuneF(Number(e.currentTarget.value))}>
+              <option value={-1}>チューニング: すべて</option>{STATS.map((st, i) => <option value={i}>チューニング: {st.name}</option>)}
+            </select>
+            <select value={slotF} onChange={(e) => setSlotF(Number(e.currentTarget.value))}>
+              <option value={0}>全部位</option>{ARMOR_BUCKETS.map((b) => <option value={b}>{SLOT_NAMES[b]}</option>)}
+            </select>
+            <span class="muted">{armorList.length}件</span>
+          </div>
+        )}
         {kind === 'armor' && <p class="muted">セット → 部位 → アーキタイプ → 第3ステータス → チューニングの順に並べています。この3要素とセット・部位がすべて同じ防具の中で、ティアと合計が一番良い1つ以外を分解候補にします(MODは考慮しません)。</p>}
         {kind === 'exoticClass' && <p class="muted">パークの組み合わせが同じものが2つ以上あると「重複」と表示します。</p>}
       </div>
