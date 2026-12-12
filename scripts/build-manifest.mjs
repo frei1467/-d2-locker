@@ -111,7 +111,7 @@ for (const lang of LANGS) {
     if (t.displayProperties?.name) outDamage[hash] = { n: t.displayProperties.name, i: t.displayProperties.icon ?? '' };
   }
 
-  await writeFile(new URL(`${lang}.json`, OUT), JSON.stringify({ version, lang, items: outItems, sets: outSets, damage: outDamage }));
+  await writeFile(new URL(`${lang}.json`, OUT), JSON.stringify({ format: 2, version, lang, items: outItems, sets: outSets, damage: outDamage }));
   console.log(lang, Object.keys(outItems).length, 'items', Object.keys(outSets).length, 'sets');
 }
 
