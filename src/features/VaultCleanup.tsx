@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'preact/hooks';
-import { CLASS_NAMES, SLOT_NAMES, STATS } from '../config';
+import { BUCKETS, CLASS_NAMES, SLOT_NAMES, STATS, TIER_EXOTIC } from '../config';
 import { setLock } from '../api/actions';
 import { loadouts, tags as tagStore, type Tag } from '../store';
 import type { Item, Manifest, Profile } from '../types';
@@ -8,6 +8,8 @@ import { ItemTile, ownerLabel } from '../ui';
 interface Candidate { item: Item; reason: string; better: Item }
 
 const perkNameSet = (w: Item, m: Manifest) => new Set(w.perkColumns!.flat().map((h) => m.items[h]?.n).filter(Boolean));
+/** ステータス配分: 値の大きい順に上位3つのステータス番号(主・副・第3) */
+const patternOf = (stats: number[]) => stats.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, 3).map(([, i]) => i);
 const rank = (i: Item) => (i.locked ? 1e6 : 0) + (i.equipped ? 1e5 : 0) + i.gearTier * 1e4 + i.power;
 
 function findCandidates(p: Profile, m: Manifest): { weapons: Candidate[]; armor: Candidate[] } {
@@ -30,22 +32,29 @@ function findCandidates(p: Profile, m: Manifest): { weapons: Candidate[]; armor:
     }
   }
 
+  // 防具: 同じクラス・部位・セット(エキゾは同じエキゾ)で、ステータス配分(上位3つの並び)が同じものをまとめる。
+  // まとまりの中で一番良い1つ(ティア→合計→ロック等)を残し、残りを候補にする。
   const armor: Candidate[] = [];
-  const list = p.items.filter((i) => i.stats);
-  for (const a of list) {
-    const better = list.find((b) => {
-      if (b === a || b.slot !== a.slot || b.def.c !== a.def.c) return false;
-      if ((b.def.set ?? 0) !== (a.def.set ?? 0)) return false;
-      if (a.def.t === 6 || b.def.t === 6) { if (a.hash !== b.hash) return false; }
-      let strictly = false;
-      for (let i = 0; i < STATS.length; i++) {
-        if (b.stats![i] < a.stats![i]) return false;
-        if (b.stats![i] > a.stats![i]) strictly = true;
-      }
-      if (b.gearTier < a.gearTier) return false;
-      return strictly || b.gearTier > a.gearTier || rank(b) > rank(a) || (rank(b) === rank(a) && b.id > a.id);
-    });
-    if (better) armor.push({ item: a, better, reason: `「${better.def.n}」(${ownerLabel(better, p.characters)})の方が全ステータスで同等以上です` });
+  const groups = new Map<string, Item[]>();
+  for (const a of p.items) {
+    if (!a.stats) continue;
+    // エキゾクラスアイテムはパークの組み合わせで価値が決まるので対象外
+    if (a.def.t === TIER_EXOTIC && a.slot === BUCKETS.classItem) continue;
+    const key = [a.def.c, a.slot, a.def.t === TIER_EXOTIC ? `x${a.hash}` : a.def.set ?? 0, patternOf(a.stats).join('-')].join('|');
+    groups.set(key, [...(groups.get(key) ?? []), a]);
+  }
+  const total = (i: Item) => i.stats!.reduce((x, y) => x + y, 0);
+  for (const g of groups.values()) {
+    if (g.length < 2) continue;
+    g.sort((x, y) => y.gearTier - x.gearTier || total(y) - total(x) || rank(y) - rank(x) || (y.id > x.id ? 1 : -1));
+    const best = g[0];
+    const pat = patternOf(best.stats!).map((i) => STATS[i].name).join(' > ');
+    for (const a of g.slice(1)) {
+      const reason = a.gearTier < best.gearTier
+        ? `上位のティア${best.gearTier}に同じ配分(${pat})の「${best.def.n}」(${ownerLabel(best, p.characters)})があります`
+        : `同じ配分(${pat})の「${best.def.n}」(${ownerLabel(best, p.characters)})の方が合計が同じか高いです`;
+      armor.push({ item: a, better: best, reason });
+    }
   }
   return { weapons, armor };
 }
@@ -78,7 +87,7 @@ export function VaultCleanup({ profile, manifest }: { profile: Profile; manifest
         <p>保管庫: <strong>{vaultCount}</strong> 個 / 分解候補: 武器 {cands.weapons.length} · 防具 {cands.armor.length}</p>
         <div class="row">
           <button class={kind === 'weapons' ? 'on' : ''} onClick={() => setKind('weapons')}>武器(重複)</button>
-          <button class={kind === 'armor' ? 'on' : ''} onClick={() => setKind('armor')}>防具(下位互換)</button>
+          <button class={kind === 'armor' ? 'on' : ''} onClick={() => setKind('armor')}>防具(配分の重複)</button>
         </div>
         <div class="row">
           <label class="check"><input type="checkbox" checked={vaultOnly} onChange={(e) => setVaultOnly(e.currentTarget.checked)} /> 保管庫のみ</label>
