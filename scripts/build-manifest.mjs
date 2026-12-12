@@ -112,7 +112,16 @@ for (const lang of LANGS) {
   }
 
   await writeFile(new URL(`${lang}.json`, OUT), JSON.stringify({ format: 2, version, lang, items: outItems, sets: outSets, damage: outDamage }));
-  console.log(lang, Object.keys(outItems).length, 'items', Object.keys(outSets).length, 'sets');
+  const armorOut = Object.values(outItems).filter((o) => o.y === 2);
+  console.log(lang, Object.keys(outItems).length, 'items', Object.keys(outSets).length, 'sets',
+    'armor', armorOut.length, 'armorWithSet', armorOut.filter((o) => o.set).length,
+    'weaponsWithPerks', Object.values(outItems).filter((o) => o.pk).length);
+  if (lang === LANGS[0]) {
+    const firstSet = Object.values(sets)[0];
+    console.log('sample set keys', firstSet && Object.keys(firstSet), JSON.stringify(firstSet?.setItems?.slice?.(0, 2)));
+    const sample = firstSet?.setItems?.[0] && items[firstSet.setItems[0]];
+    console.log('sample set armor equippingBlock', JSON.stringify(sample?.equippingBlock), sample?.displayProperties?.name, sample?.itemType);
+  }
 }
 
 await writeFile(new URL('version.json', OUT), JSON.stringify({ version, builtAt: new Date().toISOString() }));
