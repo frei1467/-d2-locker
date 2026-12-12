@@ -61,7 +61,7 @@ for (const lang of LANGS) {
     const isArmor = d.itemType === 2;
     const pc = d.plug?.plugCategoryIdentifier;
     if (!isWeapon && !isArmor && !pc) continue;
-    if (pc && SKIP_PC.test(pc)) continue;
+    if (!isWeapon && !isArmor && SKIP_PC.test(pc)) continue;
     const o = { n: d.displayProperties.name };
     if (d.displayProperties.icon) o.i = d.displayProperties.icon.replace('/common/destiny2_content/icons/', '');
     if (isWeapon || isArmor) {
@@ -82,7 +82,7 @@ for (const lang of LANGS) {
       const setHash = d.equippingBlock?.equipableItemSetHash;
       if (setHash) o.set = setHash;
     }
-    if (pc) {
+    if (pc && !isWeapon && !isArmor) {
       o.pc = pc;
       const st = (d.investmentStats || []).filter((s) => !s.isConditionallyActive && s.value).map((s) => [s.statTypeHash, s.value]);
       if (st.length) o.s = st;
@@ -111,7 +111,7 @@ for (const lang of LANGS) {
     if (t.displayProperties?.name) outDamage[hash] = { n: t.displayProperties.name, i: t.displayProperties.icon ?? '' };
   }
 
-  await writeFile(new URL(`${lang}.json`, OUT), JSON.stringify({ format: 2, version, lang, items: outItems, sets: outSets, damage: outDamage }));
+  await writeFile(new URL(`${lang}.json`, OUT), JSON.stringify({ format: 3, version, lang, items: outItems, sets: outSets, damage: outDamage }));
   const armorOut = Object.values(outItems).filter((o) => o.y === 2);
   console.log(lang, Object.keys(outItems).length, 'items', Object.keys(outSets).length, 'sets',
     'armor', armorOut.length, 'armorWithSet', armorOut.filter((o) => o.set).length,
@@ -120,7 +120,7 @@ for (const lang of LANGS) {
     const firstSet = Object.values(sets)[0];
     console.log('sample set keys', firstSet && Object.keys(firstSet), JSON.stringify(firstSet?.setItems?.slice?.(0, 2)));
     const sample = firstSet?.setItems?.[0] && items[firstSet.setItems[0]];
-    console.log('sample set armor equippingBlock', JSON.stringify(sample?.equippingBlock), sample?.displayProperties?.name, sample?.itemType);
+    console.log('sample set armor plug', JSON.stringify(sample?.plug?.plugCategoryIdentifier));
   }
 }
 
