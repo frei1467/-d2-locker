@@ -1,8 +1,9 @@
 import { useMemo, useRef, useState } from 'preact/hooks';
 import { ARMOR_BUCKETS, SLOT_NAMES, STATS, TIER_EXOTIC } from '../../config';
 import type { ExoticMode, OptInput, OptResult, SetReq, StatRule } from '../../optimizer/core';
-import type { Item, Manifest, Profile } from '../../types';
-import { Icon, ItemTile, Modal, StatLine } from '../../ui';
+import type { Manifest, Profile } from '../../types';
+import { ItemTile, StatLine } from '../../ui';
+import { ExoticPicker } from './ExoticPicker';
 
 const PREF_KEY = 'd2l.optimizer';
 interface Prefs { rules: StatRule[]; priority: number[]; modBudget: number }
@@ -14,11 +15,6 @@ export function Optimizer({ profile, manifest, classType, onSave, onEquip }: {
   onSave: (r: OptResult) => void; onEquip: (r: OptResult) => void;
 }) {
   const armor = useMemo(() => profile.items.filter((i) => i.stats && (i.def.c === classType || i.def.c === 3)), [profile, classType]);
-  const exotics = useMemo(() => {
-    const m = new Map<number, Item>();
-    for (const a of armor) if (a.def.t === TIER_EXOTIC && !m.has(a.hash)) m.set(a.hash, a);
-    return [...m.values()].sort((a, b) => ARMOR_BUCKETS.indexOf(a.slot) - ARMOR_BUCKETS.indexOf(b.slot) || a.def.n.localeCompare(b.def.n, 'ja'));
-  }, [armor]);
   const sets = useMemo(() => {
     const m = new Map<number, number>();
     for (const a of armor) if (a.def.set) m.set(a.def.set, (m.get(a.def.set) ?? 0) + 1);
@@ -28,7 +24,6 @@ export function Optimizer({ profile, manifest, classType, onSave, onEquip }: {
   const [prefs, setPrefsState] = useState<Prefs>(loadPrefs);
   const setPrefs = (p: Prefs) => { setPrefsState(p); localStorage.setItem(PREF_KEY, JSON.stringify(p)); };
   const [exotic, setExotic] = useState<ExoticMode>({ kind: 'any' });
-  const [exoticPicker, setExoticPicker] = useState(false);
   const [setReqs, setSetReqs] = useState<SetReq[]>([]);
   const [pinned, setPinned] = useState<Record<number, string>>({});
   const [excluded, setExcluded] = useState<string[]>([]);
@@ -67,17 +62,13 @@ export function Optimizer({ profile, manifest, classType, onSave, onEquip }: {
     setPrefs({ ...prefs, rules });
   };
 
-  const exoticLabel = exotic.kind === 'any' ? 'どれでも' : exotic.kind === 'none' ? 'エキゾなし' : manifest.items[exotic.hash]?.n;
-  const exoticDef = exotic.kind === 'item' ? manifest.items[exotic.hash] : undefined;
 
   return (
     <div>
       <div class="panel">
         <div class="row between">
           <span>エキゾチック</span>
-          <button class="exotic-pick" onClick={() => setExoticPicker(true)}>
-            {exoticDef && <Icon def={exoticDef} size={28} />} {exoticLabel} ▾
-          </button>
+          <ExoticPicker armor={armor} manifest={manifest} value={exotic} onChange={setExotic} />
         </div>
 
         <h2>ステータス(上ほど優先)</h2>
@@ -169,31 +160,6 @@ export function Optimizer({ profile, manifest, classType, onSave, onEquip }: {
         </div>
       )}
 
-      {exoticPicker && (
-        <Modal title="エキゾチックを選ぶ" onClose={() => setExoticPicker(false)}>
-          <div class="row">
-            <button class={exotic.kind === 'any' ? 'on' : ''} onClick={() => { setExotic({ kind: 'any' }); setExoticPicker(false); }}>どれでも</button>
-            <button class={exotic.kind === 'none' ? 'on' : ''} onClick={() => { setExotic({ kind: 'none' }); setExoticPicker(false); }}>エキゾなし</button>
-          </div>
-          {ARMOR_BUCKETS.map((slot) => {
-            const list = exotics.filter((x) => x.slot === slot);
-            if (!list.length) return null;
-            return (
-              <>
-                <h2>{SLOT_NAMES[slot]}</h2>
-                <div class="exotic-grid">
-                  {list.map((x) => (
-                    <button class={exotic.kind === 'item' && exotic.hash === x.hash ? 'exotic-cell on' : 'exotic-cell'}
-                      onClick={() => { setExotic({ kind: 'item', hash: x.hash }); setExoticPicker(false); }}>
-                      <Icon def={x.def} size={48} /><small>{x.def.n}</small>
-                    </button>
-                  ))}
-                </div>
-              </>
-            );
-          })}
-        </Modal>
-      )}
     </div>
   );
 }

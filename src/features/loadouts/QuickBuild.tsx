@@ -4,6 +4,7 @@ import type { ExoticMode, OptResult, StatRule } from '../../optimizer/core';
 import { runOptimizer } from '../../optimizer/run';
 import type { Manifest, Profile } from '../../types';
 import { Icon, ItemTile, StatLine } from '../../ui';
+import { ExoticPicker } from './ExoticPicker';
 
 // ステータス番号: 0 武器, 1 体力, 2 クラス, 3 グレネード, 4 スーパー, 5 近接
 interface Preset { key: string; name: string; desc: string; focus: number[]; priority: number[] }
@@ -30,7 +31,7 @@ export function QuickBuild({ profile, manifest, classType, characterId, onSave, 
 }) {
   const armor = useMemo(() => profile.items.filter((i) => i.stats && (i.def.c === classType || i.def.c === 3)), [profile, classType]);
   const equippedExotic = armor.find((a) => a.owner === characterId && a.equipped && a.def.t === TIER_EXOTIC);
-  const [exoticChoice, setExoticChoice] = useState<'any' | 'none' | 'equipped'>(equippedExotic ? 'equipped' : 'any');
+  const [exotic, setExotic] = useState<ExoticMode>(equippedExotic ? { kind: 'item', hash: equippedExotic.hash } : { kind: 'any' });
   const [modBudget, setModBudget] = useState(5);
   const [selected, setSelected] = useState<string[]>(PRESETS.map((p) => p.key));
   const [progress, setProgress] = useState<string | null>(null);
@@ -39,8 +40,6 @@ export function QuickBuild({ profile, manifest, classType, characterId, onSave, 
   const byId = (id: string) => profile.items.find((i) => i.id === id)!;
 
   const build = async () => {
-    const exotic: ExoticMode = exoticChoice === 'none' ? { kind: 'none' }
-      : exoticChoice === 'equipped' && equippedExotic ? { kind: 'item', hash: equippedExotic.hash } : { kind: 'any' };
     const items = armor.map((a) => ({ id: a.id, slot: a.slot, exotic: a.def.t === TIER_EXOTIC, hash: a.hash, set: a.def.set ?? 0, stats: a.stats! }));
     const out: Built[] = [];
     setBuilt([]); setAlt({});
@@ -69,11 +68,7 @@ export function QuickBuild({ profile, manifest, classType, characterId, onSave, 
         </div>
         <div class="row">
           <span>エキゾ</span>
-          <select value={exoticChoice} onChange={(e) => setExoticChoice(e.currentTarget.value as any)}>
-            {equippedExotic && <option value="equipped">今のエキゾ({equippedExotic.def.n})</option>}
-            <option value="any">おまかせ</option>
-            <option value="none">なし</option>
-          </select>
+          <ExoticPicker armor={armor} manifest={manifest} value={exotic} onChange={setExotic} />
           <span>MOD</span>
           <select value={modBudget} onChange={(e) => setModBudget(Number(e.currentTarget.value))}>
             {[0, 1, 2, 3, 4, 5].map((n) => <option value={n}>{n}個まで</option>)}
