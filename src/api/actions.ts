@@ -45,3 +45,26 @@ export async function equipItems(p: Profile, characterId: string, items: Item[],
   }
   if (failed.length) throw new Error(`${failed.length}個のアイテムを装備できませんでした(エキゾ重複など)`);
 }
+
+/** アイテムを保管庫または指定キャラへ移動する。装備中なら同じ枠の別アイテムに付け替えてから移す。 */
+export async function moveItem(p: Profile, item: Item, to: 'vault' | string, onStep?: (msg: string) => void) {
+  if (item.owner === to) return;
+  if (item.equipped) {
+    const repl = p.items
+      .filter((i) => i.owner === item.owner && i.slot === item.slot && !i.equipped && i.id !== item.id)
+      .sort((a, b) => (a.def.t === 6 ? 1 : 0) - (b.def.t === 6 ? 1 : 0))[0];
+    if (!repl) throw new Error(`${item.def.n} は装備中で、代わりに装備できるアイテムがキャラにありません`);
+    onStep?.(`${repl.def.n} に付け替え中…`);
+    await bungie('/Destiny2/Actions/Items/EquipItem/', { itemId: repl.id, characterId: item.owner, membershipType: p.membershipType });
+    repl.equipped = true;
+    item.equipped = false;
+  }
+  if (item.owner !== 'vault') {
+    onStep?.(`${item.def.n} を保管庫へ`);
+    await transfer(p, item, true, item.owner);
+  }
+  if (to !== 'vault') {
+    onStep?.(`${item.def.n} をキャラへ`);
+    await transfer(p, item, false, to);
+  }
+}

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'preact/hooks';
 import { ARMOR_BUCKETS, BUNGIE, CLASS_NAMES, SLOT_NAMES, STATS, TIER_EXOTIC, WEAPON_BUCKETS } from '../config';
-import { setLock } from '../api/actions';
+import { moveItem, setLock } from '../api/actions';
 import { tags as tagStore, type Tag } from '../store';
 import type { Item, Manifest, Profile } from '../types';
 import { Icon, ItemTile, ownerLabel } from '../ui';
@@ -23,6 +23,13 @@ export function Inventory({ profile, manifest }: { profile: Profile; manifest: M
   const [open, setOpen] = useState<string | null>(null);
   const [tagMap, setTagMap] = useState<Record<string, Tag>>(tagStore.all());
   const [, force] = useState(0);
+  const [busy, setBusy] = useState<{ id: string; msg: string } | null>(null);
+  const move = async (it: Item, to: string) => {
+    setBusy({ id: it.id, msg: '移動中…' });
+    try { await moveItem(profile, it, to, (msg) => setBusy({ id: it.id, msg })); setBusy(null); }
+    catch (e: any) { setBusy({ id: it.id, msg: e.message }); }
+    force((x) => x + 1);
+  };
 
   const wishList = useMemo(() => wishes.all(), []);
   // 検索用テキスト(名前・武器種・パーク名・セット名・属性・場所)を事前に作る
@@ -145,6 +152,14 @@ export function Inventory({ profile, manifest }: { profile: Profile; manifest: M
                     ))}
                   </div>
                 )}
+                <div class="row">
+                  <span class="muted">移動:</span>
+                  {it.owner !== 'vault' && <button disabled={busy?.id === it.id} onClick={() => move(it, 'vault')}>保管庫</button>}
+                  {profile.characters.filter((c) => c.id !== it.owner).map((c) => (
+                    <button disabled={busy?.id === it.id} onClick={() => move(it, c.id)}>{CLASS_NAMES[c.classType]}</button>
+                  ))}
+                </div>
+                {busy?.id === it.id && <p class="status">{busy.msg}</p>}
                 <div class="row">
                   <button onClick={() => tag(it.id, tagMap[it.id] === 'junk' ? null : 'junk')}>{tagMap[it.id] === 'junk' ? '分解マーク解除' : '分解マーク'}</button>
                   <button onClick={() => tag(it.id, tagMap[it.id] === 'keep' ? null : 'keep')}>{tagMap[it.id] === 'keep' ? '「残す」解除' : '残す'}</button>
