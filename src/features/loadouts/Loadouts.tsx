@@ -9,6 +9,7 @@ import { Icon, StatLine } from '../../ui';
 import { LOADOUT_SLOTS, LoadoutEditor } from './LoadoutEditor';
 import { Optimizer } from './Optimizer';
 import { QuickBuild } from './QuickBuild';
+import { Builds } from './Builds';
 import { SubclassSummary } from './SubclassEditor';
 
 interface Props { profile: Profile; manifest: Manifest; onChanged: () => void }
@@ -23,7 +24,7 @@ export function Loadouts({ profile, manifest, onChanged }: Props) {
   const [charId, setCharId] = useState(profile.characters[0]?.id ?? '');
   const char = profile.characters.find((c) => c.id === charId);
   const classType = char?.classType ?? 0;
-  const [view, setView] = useState<'list' | 'quick' | 'optimizer'>('list');
+  const [view, setView] = useState<'list' | 'builds' | 'quick' | 'optimizer'>('list');
   const [saved, setSaved] = useState<SavedLoadout[]>(loadouts.all());
   const [editing, setEditing] = useState<SavedLoadout | null>(null);
   const [status, setStatus] = useState('');
@@ -79,6 +80,7 @@ export function Loadouts({ profile, manifest, onChanged }: Props) {
         </div>
         <div class="row">
           <button class={view === 'list' ? 'on' : ''} onClick={() => setView('list')}>ロードアウト</button>
+          <button class={view === 'builds' ? 'on' : ''} onClick={() => setView('builds')}>おすすめビルド</button>
           <button class={view === 'quick' ? 'on' : ''} onClick={() => setView('quick')}>かんたん作成</button>
           <button class={view === 'optimizer' ? 'on' : ''} onClick={() => setView('optimizer')}>詳細な最適化</button>
         </div>
@@ -129,6 +131,11 @@ export function Loadouts({ profile, manifest, onChanged }: Props) {
             })}
           </div>
         </>
+      )}
+
+      {view === 'builds' && (
+        <Builds profile={profile} manifest={manifest} classType={classType} characterId={charId}
+          onSave={(l) => setEditing(l)} onEquip={(l) => equip(l.itemIds, l)} />
       )}
 
       {view === 'quick' && (

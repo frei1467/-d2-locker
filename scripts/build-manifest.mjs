@@ -152,7 +152,10 @@ await writeFile(new URL('version.json', OUT), JSON.stringify({ version, builtAt:
 // ---- おすすめビルド: 英語名をハッシュへ変換して public/manifest/builds.json に出す ----
 {
   const enPaths = meta.jsonWorldComponentContentPaths.en;
-  const en = await getJson(ROOT + enPaths.DestinyInventoryItemDefinition);
+  const [en, plugSets] = await Promise.all([
+    getJson(ROOT + enPaths.DestinyInventoryItemDefinition),
+    getJson(ROOT + enPaths.DestinyPlugSetDefinition),
+  ]);
   const src = JSON.parse(await readFile(new URL('./builds.json', import.meta.url), 'utf8'));
   const CLASS = { titan: 0, hunter: 1, warlock: 2 };
   const SUBCLASS_NAME = {
@@ -188,6 +191,18 @@ await writeFile(new URL('version.json', OUT), JSON.stringify({ version, builtAt:
       unresolved,
     });
     console.log('build', b.id, unresolved.length ? `unresolved: ${unresolved.join(', ')}` : 'ok');
+    for (const n of unresolved) {
+      const pcs = find((d) => d.displayProperties?.name === n).map((h) => `${h}:${en[h].itemType}:${en[h].plug?.plugCategoryIdentifier}`);
+      console.log('  candidates', n, pcs.slice(0, 6).join(' | '));
+    }
+    if (sub) {
+      const pcs = new Set();
+      for (const e of en[sub].sockets?.socketEntries ?? []) {
+        const ps = e.reusablePlugSetHash ?? e.randomizedPlugSetHash;
+        for (const p of (ps ? plugSets[ps]?.reusablePlugItems ?? [] : [])) pcs.add(en[p.plugItemHash]?.plug?.plugCategoryIdentifier);
+      }
+      console.log('  subclass pcs', [...pcs].join(', '));
+    }
   }
   await writeFile(new URL('builds.json', OUT), JSON.stringify({ format: 1, builds: out }));
 }
