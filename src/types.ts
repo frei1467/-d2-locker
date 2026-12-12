@@ -30,6 +30,14 @@ export interface Item {
   breaker?: number;
   /** 武器: アーキタイプ(内在パーク) */
   frame?: number;
+  /** 防具: アーキタイプ(プラグ) */
+  archetype?: number;
+  /** 防具: 主・副・第3ステータス(STATSの番号) */
+  statOrder?: number[];
+  /** 防具: チューニングで伸ばせるステータス(STATSの番号) */
+  tuning?: number;
+  /** エキゾクラスアイテム: パーク(内在) */
+  exoticPerks?: number[];
   /** サブクラス: 構成ソケット / 防具: MODソケット */
   sockets?: SocketInfo[];
   /** 武器: 各列で選べるパーク(現在のプラグ含む) */

@@ -97,3 +97,7 @@ a { color: var(--accent); }
 .row.nowrap { flex-wrap: nowrap; }
 .row.nowrap > input { min-width: 0; }
 .breaker { display: inline-flex; align-items: center; margin-right: 6px; padding: 0 5px; border-radius: 6px; background: #2b2216; color: #f0b85a; font-size: .72rem; }
+.slot-head { color: var(--muted); font-size: .85rem; margin: 8px 0 2px; border-bottom: 1px solid var(--line); }
+.card.cand { border-color: #8a6a2a; }
+.armor-key { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .85rem; margin: 4px 0; }
+.tag-arch { background: #1d3550; border-radius: 6px; padding: 0 6px; font-weight: 600; }

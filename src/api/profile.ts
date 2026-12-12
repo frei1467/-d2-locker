@@ -87,6 +87,28 @@ export async function loadProfile(m: Manifest, mem?: { membershipType: number; m
       }
       item.stats = base;
       item.sockets = (def.ms ?? []).map(([i, empty]) => ({ index: i, plug: sk[i]?.plugHash ?? empty, empty }));
+      // アーキタイプ・主副第3ステータス・チューニング
+      const opts = reusable[raw.itemInstanceId]?.plugs ?? {};
+      const statOrder: number[] = [];
+      const perks: number[] = [];
+      sk.forEach((s, i) => {
+        const plug = s.plugHash ? m.items[s.plugHash] : undefined;
+        if (!plug?.pc) return;
+        if (plug.pc === 'armor_archetypes') item.archetype = s.plugHash;
+        else if (plug.pc === 'armor_stats' && plug.s?.length) statOrder.push(STAT_HASHES.indexOf(plug.s[0][0]));
+        else if (plug.pc === 'intrinsics') perks.push(s.plugHash);
+        else if (plug.pc.includes('tuning')) {
+          // 選べるチューニング(+X / -Y)に共通する +X がそのアイテムのチューニング対象
+          const plus = new Map<number, number>();
+          for (const o of [{ plugItemHash: s.plugHash }, ...(opts[i] ?? [])]) {
+            for (const [h, v] of m.items[o.plugItemHash]?.s ?? []) if (v > 0) plus.set(h, (plus.get(h) ?? 0) + 1);
+          }
+          const top = [...plus.entries()].sort((a, b) => b[1] - a[1])[0];
+          if (top && top[1] >= 2) item.tuning = STAT_HASHES.indexOf(top[0]);
+        }
+      });
+      if (statOrder.length) item.statOrder = statOrder;
+      if (def.t === 6 && slot === ARMOR_BUCKETS[4] && perks.length) item.exoticPerks = perks;
     }
     items.push(item);
   };

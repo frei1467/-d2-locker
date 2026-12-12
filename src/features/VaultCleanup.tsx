@@ -1,19 +1,30 @@
 import { useMemo, useState } from 'preact/hooks';
-import { BUCKETS, CLASS_NAMES, SLOT_NAMES, STATS, TIER_EXOTIC } from '../config';
+import { ARMOR_BUCKETS, BUCKETS, CLASS_NAMES, SLOT_NAMES, STATS, TIER_EXOTIC } from '../config';
 import { setLock } from '../api/actions';
 import { loadouts, tags as tagStore, type Tag } from '../store';
 import type { Item, Manifest, Profile } from '../types';
-import { ItemTile, ownerLabel } from '../ui';
+import { Icon, ItemTile, ownerLabel } from '../ui';
 
 interface Candidate { item: Item; reason: string; better: Item }
 
 const perkNameSet = (w: Item, m: Manifest) => new Set(w.perkColumns!.flat().map((h) => m.items[h]?.n).filter(Boolean));
-/** ステータス配分: 値の大きい順に上位3つのステータス番号(主・副・第3) */
+/** 旧防具などでプラグがない場合の配分: 値の大きい順に上位3つ */
 const patternOf = (stats: number[]) => stats.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, 3).map(([, i]) => i);
 const rank = (i: Item) => (i.locked ? 1e6 : 0) + (i.equipped ? 1e5 : 0) + i.gearTier * 1e4 + i.power;
+const total = (i: Item) => i.stats!.reduce((x, y) => x + y, 0);
+const isExoticClass = (i: Item) => i.def.t === TIER_EXOTIC && i.slot === BUCKETS.classItem;
 
-function findCandidates(p: Profile, m: Manifest): { weapons: Candidate[]; armor: Candidate[] } {
-  const weapons: Candidate[] = [];
+/** 防具の3要素: アーキタイプ、第3ステータス、チューニング */
+function armorKey(a: Item, m: Manifest) {
+  const order = a.statOrder?.length ? a.statOrder : patternOf(a.stats!);
+  const arch = a.archetype ? m.items[a.archetype]?.n ?? '' : `(配分)${order.slice(0, 2).map((i) => STATS[i]?.name).join('/')}`;
+  const third = order[2];
+  return { arch, third, tuning: a.tuning };
+}
+const statName = (i?: number) => (i === undefined || i < 0 ? '—' : STATS[i]?.name ?? '—');
+
+function weaponCandidates(p: Profile, m: Manifest): Candidate[] {
+  const out: Candidate[] = [];
   const byHash = new Map<number, Item[]>();
   for (const w of p.items) if (w.perkColumns) byHash.set(w.hash, [...(byHash.get(w.hash) ?? []), w]);
   for (const group of byHash.values()) {
@@ -25,54 +36,93 @@ function findCandidates(p: Profile, m: Manifest): { weapons: Candidate[]; armor:
         if (b === a) return false;
         const B = sets.get(b.id)!;
         for (const n of A) if (!B.has(n)) return false;
-        // 完全に同じパーク構成なら、ランクの低い方を候補にする
         return B.size > A.size || rank(b) > rank(a) || (rank(b) === rank(a) && b.id > a.id);
       });
-      if (better) weapons.push({ item: a, better, reason: `同じ武器「${better.def.n}」(${ownerLabel(better, p.characters)})がこのパークをすべて持っています` });
+      if (better) out.push({ item: a, better, reason: `同じ武器「${better.def.n}」(${ownerLabel(better, p.characters)})がこのパークをすべて持っています` });
     }
   }
+  return out;
+}
 
-  // 防具: 同じクラス・部位・セット(エキゾは同じエキゾ)で、ステータス配分(上位3つの並び)が同じものをまとめる。
-  // まとまりの中で一番良い1つ(ティア→合計→ロック等)を残し、残りを候補にする。
-  const armor: Candidate[] = [];
+/** 防具: クラス・部位・セット(エキゾは同じエキゾ)・アーキタイプ・第3・チューニングが同じものの中で一番良い1つを残す */
+function armorCandidates(p: Profile, m: Manifest): Map<string, Candidate> {
+  const out = new Map<string, Candidate>();
   const groups = new Map<string, Item[]>();
   for (const a of p.items) {
-    if (!a.stats) continue;
-    // エキゾクラスアイテムはパークの組み合わせで価値が決まるので対象外
-    if (a.def.t === TIER_EXOTIC && a.slot === BUCKETS.classItem) continue;
-    const key = [a.def.c, a.slot, a.def.t === TIER_EXOTIC ? `x${a.hash}` : a.def.set ?? 0, patternOf(a.stats).join('-')].join('|');
+    if (!a.stats || isExoticClass(a)) continue;
+    const k = armorKey(a, m);
+    const key = [a.def.c, a.slot, a.def.t === TIER_EXOTIC ? `x${a.hash}` : a.def.set ?? 0, k.arch, k.third, k.tuning ?? '-'].join('|');
     groups.set(key, [...(groups.get(key) ?? []), a]);
   }
-  const total = (i: Item) => i.stats!.reduce((x, y) => x + y, 0);
   for (const g of groups.values()) {
     if (g.length < 2) continue;
     g.sort((x, y) => y.gearTier - x.gearTier || total(y) - total(x) || rank(y) - rank(x) || (y.id > x.id ? 1 : -1));
     const best = g[0];
-    const pat = patternOf(best.stats!).map((i) => STATS[i].name).join(' > ');
     for (const a of g.slice(1)) {
       const reason = a.gearTier < best.gearTier
-        ? `上位のティア${best.gearTier}に同じ配分(${pat})の「${best.def.n}」(${ownerLabel(best, p.characters)})があります`
-        : `同じ配分(${pat})の「${best.def.n}」(${ownerLabel(best, p.characters)})の方が合計が同じか高いです`;
-      armor.push({ item: a, better: best, reason });
+        ? `同じ構成でティア${best.gearTier}の「${best.def.n}」(${ownerLabel(best, p.characters)})があります`
+        : `同じ構成の「${best.def.n}」(${ownerLabel(best, p.characters)})の方が合計が同じか高いです`;
+      out.set(a.id, { item: a, better: best, reason });
     }
   }
-  return { weapons, armor };
+  // エキゾクラスアイテム: 同じパークの組み合わせが重複していれば、一番良い1つ以外を候補に
+  const ex = new Map<string, Item[]>();
+  for (const a of p.items) {
+    if (!isExoticClass(a) || !a.exoticPerks) continue;
+    const key = [a.hash, ...a.exoticPerks.map((h) => m.items[h]?.n ?? h).sort()].join('|');
+    ex.set(key, [...(ex.get(key) ?? []), a]);
+  }
+  for (const g of ex.values()) {
+    if (g.length < 2) continue;
+    g.sort((x, y) => y.gearTier - x.gearTier || total(y) - total(x) || rank(y) - rank(x));
+    for (const a of g.slice(1)) out.set(a.id, { item: a, better: g[0], reason: `同じパークの組み合わせの「${g[0].def.n}」(${ownerLabel(g[0], p.characters)})があります` });
+  }
+  return out;
 }
 
 export function VaultCleanup({ profile, manifest }: { profile: Profile; manifest: Manifest }) {
-  const [kind, setKind] = useState<'weapons' | 'armor'>('weapons');
-  const [vaultOnly, setVaultOnly] = useState(true);
-  const [hideLocked, setHideLocked] = useState(true);
+  const [kind, setKind] = useState<'weapons' | 'armor' | 'exoticClass'>('armor');
+  const [vaultOnly, setVaultOnly] = useState(false);
+  const [hideLocked, setHideLocked] = useState(false);
+  const [candOnly, setCandOnly] = useState(false);
+  const [cls, setCls] = useState(profile.characters[0]?.classType ?? 0);
   const [tagMap, setTagMap] = useState<Record<string, Tag>>(tagStore.all());
   const [busy, setBusy] = useState('');
   const [, force] = useState(0);
 
-  const cands = useMemo(() => findCandidates(profile, manifest), [profile, manifest]);
+  const weaponCands = useMemo(() => weaponCandidates(profile, manifest), [profile, manifest]);
+  const armorCands = useMemo(() => armorCandidates(profile, manifest), [profile, manifest]);
   const used = useMemo(() => new Set(loadouts.all().flatMap((l) => l.itemIds)), []);
   const vaultCount = profile.items.filter((i) => i.owner === 'vault').length;
+  const visible = (i: Item) => (!vaultOnly || i.owner === 'vault') && (!hideLocked || !i.locked);
+  const isCand = (i: Item) => armorCands.has(i.id) && !used.has(i.id) && tagMap[i.id] !== 'keep';
 
-  const list = cands[kind].filter((c) =>
-    (!vaultOnly || c.item.owner === 'vault') && (!hideLocked || !c.item.locked) && !used.has(c.item.id) && tagMap[c.item.id] !== 'keep');
+  // 防具: セット → 部位 → アーキタイプ → 第3 → チューニング の順
+  const armorList = useMemo(() => {
+    const list = profile.items.filter((i) => i.stats && !isExoticClass(i) && i.def.c === cls && visible(i) && (!candOnly || isCand(i)));
+    const setName = (i: Item) => (i.def.t === TIER_EXOTIC ? '￿エキゾ' : i.def.set ? manifest.sets[i.def.set]?.n ?? '' : '￾セットなし');
+    const keyOf = new Map(list.map((i) => [i.id, armorKey(i, manifest)]));
+    return list.sort((a, b) => {
+      const ka = keyOf.get(a.id)!, kb = keyOf.get(b.id)!;
+      return setName(a).localeCompare(setName(b), 'ja') || ARMOR_BUCKETS.indexOf(a.slot) - ARMOR_BUCKETS.indexOf(b.slot)
+        || ka.arch.localeCompare(kb.arch, 'ja') || (ka.third ?? 9) - (kb.third ?? 9) || (ka.tuning ?? 9) - (kb.tuning ?? 9)
+        || b.gearTier - a.gearTier || total(b) - total(a);
+    }).map((i) => ({ item: i, key: keyOf.get(i.id)!, group: setName(i).replace(/^[￿￾]/, '') }));
+  }, [profile, manifest, cls, vaultOnly, hideLocked, candOnly, tagMap, armorCands]);
+
+  const exoticClass = useMemo(() => profile.items.filter((i) => isExoticClass(i) && i.def.c === cls && visible(i))
+    .sort((a, b) => (a.exoticPerks ?? []).map((h) => manifest.items[h]?.n).join().localeCompare((b.exoticPerks ?? []).map((h) => manifest.items[h]?.n).join(), 'ja')),
+  [profile, manifest, cls, vaultOnly, hideLocked]);
+  const perkCount = useMemo(() => {
+    const c = new Map<string, number>();
+    for (const i of profile.items) if (isExoticClass(i) && i.exoticPerks) {
+      const k = i.exoticPerks.map((h) => manifest.items[h]?.n).sort().join('+');
+      c.set(k, (c.get(k) ?? 0) + 1);
+    }
+    return c;
+  }, [profile, manifest]);
+
+  const weaponList = weaponCands.filter((c) => visible(c.item) && !used.has(c.item.id) && tagMap[c.item.id] !== 'keep');
 
   const tag = (id: string, t: Tag | null) => { tagStore.set(id, t); setTagMap(tagStore.all()); };
   const toggleLock = async (it: Item) => {
@@ -80,41 +130,99 @@ export function VaultCleanup({ profile, manifest }: { profile: Profile; manifest
     try { await setLock(profile, it, !it.locked); force((x) => x + 1); } catch (e: any) { alert(e.message); }
     setBusy('');
   };
+  const actions = (it: Item) => (
+    <div class="row">
+      <button onClick={() => tag(it.id, tagMap[it.id] === 'junk' ? null : 'junk')}>{tagMap[it.id] === 'junk' ? '分解マーク解除' : '分解マーク'}</button>
+      <button onClick={() => tag(it.id, tagMap[it.id] === 'keep' ? null : 'keep')}>{tagMap[it.id] === 'keep' ? '「残す」解除' : '残す'}</button>
+      <button class="ghost" disabled={busy === it.id} onClick={() => toggleLock(it)}>{it.locked ? 'ロック解除' : 'ロック'}</button>
+    </div>
+  );
 
+  let lastGroup = '';
+  let lastSlot = 0;
   return (
     <section>
       <div class="panel">
-        <p>保管庫: <strong>{vaultCount}</strong> 個 / 分解候補: 武器 {cands.weapons.length} · 防具 {cands.armor.length}</p>
+        <p>保管庫: <strong>{vaultCount}</strong> 個 / 分解候補: 武器 {weaponCands.length} · 防具 {armorCands.size}</p>
         <div class="row">
+          <button class={kind === 'armor' ? 'on' : ''} onClick={() => setKind('armor')}>防具</button>
+          <button class={kind === 'exoticClass' ? 'on' : ''} onClick={() => setKind('exoticClass')}>エキゾクラスアイテム</button>
           <button class={kind === 'weapons' ? 'on' : ''} onClick={() => setKind('weapons')}>武器(重複)</button>
-          <button class={kind === 'armor' ? 'on' : ''} onClick={() => setKind('armor')}>防具(配分の重複)</button>
         </div>
         <div class="row">
+          {kind !== 'weapons' && (
+            <div class="char-tabs">{CLASS_NAMES.map((n, i) => <button class={cls === i ? 'on' : ''} onClick={() => setCls(i)}>{n}</button>)}</div>
+          )}
           <label class="check"><input type="checkbox" checked={vaultOnly} onChange={(e) => setVaultOnly(e.currentTarget.checked)} /> 保管庫のみ</label>
           <label class="check"><input type="checkbox" checked={hideLocked} onChange={(e) => setHideLocked(e.currentTarget.checked)} /> ロック中を隠す</label>
+          {kind === 'armor' && <label class="check"><input type="checkbox" checked={candOnly} onChange={(e) => setCandOnly(e.currentTarget.checked)} /> 分解候補のみ</label>}
         </div>
-        <p class="muted">保存済みロードアウトで使っているもの、「残す」にしたものは表示しません。分解はゲーム内で行ってください。</p>
+        {kind === 'armor' && <p class="muted">セット → 部位 → アーキタイプ → 第3ステータス → チューニングの順に並べています。この3要素とセット・部位がすべて同じ防具の中で、ティアと合計が一番良い1つ以外を分解候補にします(MODは考慮しません)。</p>}
+        {kind === 'exoticClass' && <p class="muted">パークの組み合わせが同じものが2つ以上あると「重複」と表示します。</p>}
       </div>
-      <p class="muted">{list.length}件</p>
-      <div class="list">
-        {list.map((c) => (
-          <div class={tagMap[c.item.id] === 'junk' ? 'card junk' : 'card'}>
-            <ItemTile item={c.item} extra={<div class="tile-sub">{ownerLabel(c.item, profile.characters)} · {SLOT_NAMES[c.item.slot]}{c.item.stats ? ` · ${CLASS_NAMES[c.item.def.c!] ?? '共通'}` : ''}</div>} />
-            {c.item.stats && (
-              <div class="stats">{STATS.map((s, i) => {
-                const d = c.better.stats![i] - c.item.stats![i];
-                return <span class="stat"><small>{s.name}</small> {c.item.stats![i]}{d > 0 && <em class="down"> ({d}↓)</em>}</span>;
-              })}</div>
-            )}
-            <small class="muted">{c.reason}</small>
-            <div class="row">
-              <button onClick={() => tag(c.item.id, tagMap[c.item.id] === 'junk' ? null : 'junk')}>{tagMap[c.item.id] === 'junk' ? '分解マーク解除' : '分解マーク'}</button>
-              <button onClick={() => tag(c.item.id, 'keep')}>残す</button>
-              <button class="ghost" disabled={busy === c.item.id} onClick={() => toggleLock(c.item)}>{c.item.locked ? 'ロック解除' : 'ロック'}</button>
+
+      {kind === 'armor' && (
+        <div class="list">
+          {armorList.length === 0 && <p class="muted">該当する防具がありません。</p>}
+          {armorList.map(({ item: it, key, group }) => {
+            const head = group !== lastGroup ? <h2>{group}</h2> : null;
+            const slotHead = head || it.slot !== lastSlot ? <div class="slot-head">{SLOT_NAMES[it.slot]}</div> : null;
+            lastGroup = group; lastSlot = it.slot;
+            const cand = isCand(it) ? armorCands.get(it.id) : undefined;
+            return (
+              <>
+                {head}{slotHead}
+                <div class={['card', cand ? 'cand' : '', tagMap[it.id] === 'junk' ? 'junk' : ''].join(' ')}>
+                  <ItemTile item={it} extra={<div class="tile-sub">{ownerLabel(it, profile.characters)}{tagMap[it.id] === 'keep' ? <span class="badge">残す</span> : null}{used.has(it.id) ? <span class="badge">ロードアウト使用中</span> : null}</div>} />
+                  <div class="armor-key">
+                    <span class="tag-arch">{key.arch || '—'}</span>
+                    <span>第3: <strong>{statName(key.third)}</strong></span>
+                    <span>チューニング: <strong>{statName(key.tuning)}</strong></span>
+                    <span class="muted">合計 {total(it)}</span>
+                  </div>
+                  {cand && <small class="warn">分解候補: {cand.reason}</small>}
+                  {actions(it)}
+                </div>
+              </>
+            );
+          })}
+        </div>
+      )}
+
+      {kind === 'exoticClass' && (
+        <div class="list">
+          {exoticClass.length === 0 && <p class="muted">このクラスのエキゾクラスアイテムはありません。</p>}
+          {exoticClass.map((it) => {
+            const combo = (it.exoticPerks ?? []).map((h) => manifest.items[h]?.n).sort().join('+');
+            const dup = (perkCount.get(combo) ?? 0) > 1;
+            const cand = armorCands.get(it.id);
+            return (
+              <div class={['card', dup ? 'cand' : '', tagMap[it.id] === 'junk' ? 'junk' : ''].join(' ')}>
+                <ItemTile item={it} extra={<div class="tile-sub">{ownerLabel(it, profile.characters)} · 合計 {total(it)}</div>} />
+                <div class="row">
+                  {(it.exoticPerks ?? []).map((h) => <span class="perk" title={manifest.items[h]?.d}><Icon def={manifest.items[h]} size={24} /> {manifest.items[h]?.n}</span>)}
+                  {dup && <span class="badge">重複 ×{perkCount.get(combo)}</span>}
+                </div>
+                {cand && <small class="warn">分解候補: {cand.reason}</small>}
+                {actions(it)}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {kind === 'weapons' && (
+        <div class="list">
+          <p class="muted">{weaponList.length}件(ロードアウトで使用中・「残す」は除外)</p>
+          {weaponList.map((c) => (
+            <div class={tagMap[c.item.id] === 'junk' ? 'card junk' : 'card'}>
+              <ItemTile item={c.item} extra={<div class="tile-sub">{ownerLabel(c.item, profile.characters)} · {SLOT_NAMES[c.item.slot]}</div>} />
+              <small class="muted">{c.reason}</small>
+              {actions(c.item)}
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

@@ -68,14 +68,16 @@ for (const lang of LANGS) {
 
   const outItems = {};
   for (const [hash, d] of Object.entries(items)) {
-    if (d.redacted || !d.displayProperties?.name) continue;
+    // 防具のステータスプラグ(主・副・第3)は名前がないが必要なので残す
+    const isStatPlug = d.plug?.plugCategoryIdentifier === 'armor_stats';
+    if (d.redacted || (!d.displayProperties?.name && !isStatPlug)) continue;
     const isWeapon = d.itemType === 3;
     const isArmor = d.itemType === 2;
     const isSubclass = d.itemType === 16;
     const pc = d.plug?.plugCategoryIdentifier;
     if (!isWeapon && !isArmor && !isSubclass && !pc) continue;
     if (!isWeapon && !isArmor && !isSubclass && SKIP_PC.test(pc)) continue;
-    const o = { n: d.displayProperties.name };
+    const o = { n: d.displayProperties.name ?? '' };
     if (d.displayProperties.icon) o.i = d.displayProperties.icon.replace('/common/destiny2_content/icons/', '');
     if (isWeapon || isArmor) {
       o.y = d.itemType;
@@ -162,7 +164,7 @@ for (const lang of LANGS) {
     if (b.enumValue && b.displayProperties?.name) outBreakers[b.enumValue] = { n: b.displayProperties.name, i: b.displayProperties.icon ?? '' };
   }
 
-  await writeFile(new URL(`${lang}.json`, OUT), JSON.stringify({ format: 8, version, lang, items: outItems, sets: outSets, damage: outDamage, breakers: outBreakers }));
+  await writeFile(new URL(`${lang}.json`, OUT), JSON.stringify({ format: 9, version, lang, items: outItems, sets: outSets, damage: outDamage, breakers: outBreakers }));
   const armorOut = Object.values(outItems).filter((o) => o.y === 2);
   console.log(lang, Object.keys(outItems).length, 'items', Object.keys(outSets).length, 'sets',
     'armor', armorOut.length, 'armorWithSet', armorOut.filter((o) => o.set).length,
@@ -233,31 +235,3 @@ await writeFile(new URL('version.json', OUT), JSON.stringify({ version, builtAt:
 }
 
 
-// ---- 調査: 防具のソケット構成 ----
-if (process.env.DEBUG_ARMOR) {
-  const P = meta.jsonWorldComponentContentPaths;
-  const [en, ps, ja] = await Promise.all([getJson(ROOT + P.en.DestinyInventoryItemDefinition), getJson(ROOT + P.en.DestinyPlugSetDefinition), getJson(ROOT + P.ja.DestinyInventoryItemDefinition)]);
-  const dump = (h) => {
-    const d = en[h];
-    console.log('ARMOR', h, d.displayProperties.name, 'tier', d.inventory?.tierType);
-    (d.sockets?.socketEntries ?? []).forEach((e, i) => {
-      const set = e.reusablePlugSetHash ?? e.randomizedPlugSetHash;
-      const opts = set ? (ps[set]?.reusablePlugItems ?? []).slice(0, 8).map((p) => `${en[p.plugItemHash]?.displayProperties?.name}/${ja[p.plugItemHash]?.displayProperties?.name}`) : [];
-      const init = en[e.singleInitialItemHash];
-      console.log('  S', i, init?.displayProperties?.name, init?.plug?.plugCategoryIdentifier, set ? 'set' : '', opts.join(', '));
-    });
-  };
-  dump(3153400267);
-  for (const n of ['Gunner', 'Paragon']) {
-    const hit = Object.entries(en).filter(([, d]) => d.displayProperties?.name === n && d.plug).slice(0, 2);
-    for (const [h, d] of hit) console.log('ARCH', n, h, d.plug.plugCategoryIdentifier, JSON.stringify(d.investmentStats), d.itemType);
-  }
-  const ex = en[3153400267];
-  for (const i of [7, 8, 9]) {
-    const e = ex.sockets.socketEntries[i]; const set = e.reusablePlugSetHash ?? e.randomizedPlugSetHash;
-    const p = (ps[set]?.reusablePlugItems ?? []).slice(0, 3).map((x) => en[x.plugItemHash]);
-    console.log('STATPLUG', i, p.map((d) => `${d?.plug?.plugCategoryIdentifier}:${JSON.stringify(d?.investmentStats)}`).join(' | '));
-  }
-  const exClass = Object.entries(en).find(([, d]) => d.displayProperties?.name === 'Stoicism' && d.itemType === 2);
-  if (exClass) dump(exClass[0]);
-}
