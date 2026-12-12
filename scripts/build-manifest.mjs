@@ -31,11 +31,28 @@ await mkdir(OUT, { recursive: true });
 
 for (const lang of LANGS) {
   const paths = meta.jsonWorldComponentContentPaths[lang];
-  const [items, sets, perks] = await Promise.all([
+  const [items, sets, perks, plugSets, damageTypes] = await Promise.all([
     getJson(ROOT + paths.DestinyInventoryItemDefinition),
     getJson(ROOT + paths.DestinyEquipableItemSetDefinition).catch(() => ({})),
     getJson(ROOT + paths.DestinySandboxPerkDefinition),
+    getJson(ROOT + paths.DestinyPlugSetDefinition),
+    getJson(ROOT + paths.DestinyDamageTypeDefinition),
   ]);
+  const PERK_PC = /^(barrels|tubes|bowstrings|blades|scopes|hafts|magazines|magazines_gl|arrows|batteries|guards|grips|stocks|frames|origins)$/;
+  const DUMMY_CAT = 3109687656;
+  // 武器ソケットごとに出現しうるパークの一覧を作る
+  const perkPools = (d) => {
+    const cols = [];
+    for (const e of d.sockets?.socketEntries ?? []) {
+      const ps = e.randomizedPlugSetHash ?? e.reusablePlugSetHash;
+      let hashes = ps ? (plugSets[ps]?.reusablePlugItems ?? []).map((p) => p.plugItemHash) : [];
+      if (!hashes.length) hashes = (e.reusablePlugItems ?? []).map((p) => p.plugItemHash);
+      if (!hashes.length && e.singleInitialItemHash) hashes = [e.singleInitialItemHash];
+      hashes = [...new Set(hashes)].filter((h) => PERK_PC.test(items[h]?.plug?.plugCategoryIdentifier ?? ''));
+      if (hashes.length) cols.push(hashes);
+    }
+    return cols;
+  };
 
   const outItems = {};
   for (const [hash, d] of Object.entries(items)) {
@@ -53,6 +70,15 @@ for (const lang of LANGS) {
       o.c = d.classType;
       o.b = d.inventory?.bucketTypeHash;
       o.tn = d.itemTypeDisplayName;
+      if (isWeapon) {
+        if (d.defaultDamageTypeHash) o.dm = d.defaultDamageTypeHash;
+        if (d.equippingBlock?.ammoType) o.am = d.equippingBlock.ammoType;
+        if (d.collectibleHash) o.cl = 1;
+        if (!(d.itemCategoryHashes ?? []).includes(DUMMY_CAT)) {
+          const pk = perkPools(d);
+          if (pk.length) o.pk = pk;
+        }
+      }
       const setHash = d.equippingBlock?.equipableItemSetHash;
       if (setHash) o.set = setHash;
     }
@@ -80,7 +106,12 @@ for (const lang of LANGS) {
     };
   }
 
-  await writeFile(new URL(`${lang}.json`, OUT), JSON.stringify({ version, lang, items: outItems, sets: outSets }));
+  const outDamage = {};
+  for (const [hash, t] of Object.entries(damageTypes)) {
+    if (t.displayProperties?.name) outDamage[hash] = { n: t.displayProperties.name, i: t.displayProperties.icon ?? '' };
+  }
+
+  await writeFile(new URL(`${lang}.json`, OUT), JSON.stringify({ version, lang, items: outItems, sets: outSets, damage: outDamage }));
   console.log(lang, Object.keys(outItems).length, 'items', Object.keys(outSets).length, 'sets');
 }
 

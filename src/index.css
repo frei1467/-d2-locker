@@ -45,3 +45,12 @@ label.check { display: inline-flex; gap: 4px; align-items: center; }
 .stat em { color: #7bd88f; font-style: normal; font-size: .8rem; }
 .stat em.down { color: #ff8b8b; }
 details summary { cursor: pointer; color: var(--muted); font-size: .85rem; }
+.dmg { width: 14px; height: 14px; vertical-align: -2px; margin-right: 4px; }
+.badge { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 8px; background: #3a3216; color: var(--exotic); font-size: .75rem; }
+.exotic-text { color: var(--exotic); }
+.more { width: 100%; margin-top: 8px; }
+.card[onClick], .tile { cursor: pointer; }
+.perk-btn { display: flex; gap: 4px; align-items: center; font-size: .8rem; padding: 3px 6px; text-align: left; white-space: normal; }
+.perk-btn.on { background: #1d3550; border-color: var(--accent); color: var(--text); font-weight: 700; }
+.editor { position: sticky; top: 52px; z-index: 1; max-height: 75vh; overflow-y: auto; border-color: var(--accent); }
+header nav button { padding: 6px 8px; font-size: .85rem; }

@@ -3,14 +3,15 @@ import { getToken, handleRedirect, logout, startLogin } from './api/auth';
 import { AuthError } from './api/bungie';
 import { loadMembership, loadProfile } from './api/profile';
 import { Loadouts } from './features/Loadouts';
-import { PerkSearch } from './features/PerkSearch';
+import { Inventory } from './features/Inventory';
+import { Wishlist } from './features/Wishlist';
 import { VaultCleanup } from './features/VaultCleanup';
 import { loadManifest } from './manifest';
 import { exportData, importData } from './store';
 import type { Manifest, Profile } from './types';
 
-type Tab = 'perks' | 'loadouts' | 'vault' | 'settings';
-const TABS: [Tab, string][] = [['perks', 'パーク検索'], ['loadouts', 'ロードアウト'], ['vault', '保管庫整理'], ['settings', '設定']];
+type Tab = 'items' | 'wish' | 'loadouts' | 'vault' | 'settings';
+const TABS: [Tab, string][] = [['items', '手持ち'], ['wish', 'ウィッシュ'], ['loadouts', 'ロードアウト'], ['vault', '保管庫整理'], ['settings', '設定']];
 
 export function App() {
   const [loggedIn, setLoggedIn] = useState(!!getToken());
@@ -19,7 +20,7 @@ export function App() {
   const [mem, setMem] = useState<{ membershipType: number; membershipId: string } | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState('');
-  const [tab, setTab] = useState<Tab>((location.hash.slice(1) as Tab) || 'perks');
+  const [tab, setTab] = useState<Tab>((TABS.some(([k]) => k === location.hash.slice(1)) ? location.hash.slice(1) as Tab : 'items'));
 
   const refresh = async (m = manifest, ms = mem) => {
     if (!m) return;
@@ -74,7 +75,8 @@ export function App() {
       <main>
         {loading && <p class="status">{loading}</p>}
         {error && <p class="error">{error}</p>}
-        {profile && manifest && tab === 'perks' && <PerkSearch profile={profile} manifest={manifest} />}
+        {profile && manifest && tab === 'items' && <Inventory profile={profile} manifest={manifest} />}
+        {profile && manifest && tab === 'wish' && <Wishlist profile={profile} manifest={manifest} />}
         {profile && manifest && tab === 'loadouts' && <Loadouts profile={profile} manifest={manifest} onChanged={() => refresh()} />}
         {profile && manifest && tab === 'vault' && <VaultCleanup profile={profile} manifest={manifest} />}
         {tab === 'settings' && <Settings manifest={manifest} onLogout={() => { logout(); setLoggedIn(false); setProfile(null); }} />}
