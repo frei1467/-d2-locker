@@ -29,6 +29,17 @@ if (prev?.version === version && !process.env.FORCE) {
 
 await mkdir(OUT, { recursive: true });
 
+// 対チャンピオンはフレーム(内在パーク)のサンドボックスパーク名で判定する(英語名で判定し、言語に依存しない)
+const enPerks = await getJson(ROOT + meta.jsonWorldComponentContentPaths.en.DestinySandboxPerkDefinition);
+const BREAKER_BY_PERK = {};
+for (const [h, p] of Object.entries(enPerks)) {
+  const n = p.displayProperties?.name ?? '';
+  if (n.startsWith('[Shield-Piercing]')) BREAKER_BY_PERK[h] = 1;
+  else if (n.startsWith('[Disruption]')) BREAKER_BY_PERK[h] = 2;
+  else if (n.startsWith('[Stagger]')) BREAKER_BY_PERK[h] = 3;
+}
+const breakerOfPlug = (d) => (d?.perks ?? []).map((p) => BREAKER_BY_PERK[p.perkHash]).find(Boolean);
+
 for (const lang of LANGS) {
   const paths = meta.jsonWorldComponentContentPaths[lang];
   const [items, sets, perks, plugSets, damageTypes, breakers] = await Promise.all([
@@ -76,7 +87,15 @@ for (const lang of LANGS) {
         if (d.defaultDamageTypeHash) o.dm = d.defaultDamageTypeHash;
         if (d.equippingBlock?.ammoType) o.am = d.equippingBlock.ammoType;
         if (d.collectibleHash) o.cl = 1;
-        if (d.breakerType) o.bk = d.breakerType;
+        // 武器自体の指定がなければ、フレーム(内在パーク)から判定
+        let bk = d.breakerType || 0;
+        if (!bk) {
+          for (const e of d.sockets?.socketEntries ?? []) {
+            const plug = items[e.singleInitialItemHash];
+            if (plug?.plug?.plugCategoryIdentifier === 'intrinsics') { bk = breakerOfPlug(plug) || 0; if (bk) break; }
+          }
+        }
+        if (bk) o.bk = bk;
         if (!(d.itemCategoryHashes ?? []).includes(DUMMY_CAT)) {
           const pk = perkPools(d);
           if (pk.length) o.pk = pk;
@@ -102,6 +121,7 @@ for (const lang of LANGS) {
     }
     if (pc && !isWeapon && !isArmor && !isSubclass) {
       o.pc = pc;
+      if (pc === 'intrinsics') { const bk = breakerOfPlug(d); if (bk) o.bk = bk; }
       const ec = d.plug?.energyCost?.energyCost;
       if (ec) o.ec = ec;
       if (d.displayProperties.description && (/^enhancements\./.test(pc) || /\.(supers|class_abilities|movement|melee|grenades|aspects|fragments|totems|trinkets)$/.test(pc))) {
@@ -140,7 +160,7 @@ for (const lang of LANGS) {
     if (b.enumValue && b.displayProperties?.name) outBreakers[b.enumValue] = { n: b.displayProperties.name, i: b.displayProperties.icon ?? '' };
   }
 
-  await writeFile(new URL(`${lang}.json`, OUT), JSON.stringify({ format: 6, version, lang, items: outItems, sets: outSets, damage: outDamage, breakers: outBreakers }));
+  await writeFile(new URL(`${lang}.json`, OUT), JSON.stringify({ format: 7, version, lang, items: outItems, sets: outSets, damage: outDamage, breakers: outBreakers }));
   const armorOut = Object.values(outItems).filter((o) => o.y === 2);
   console.log(lang, Object.keys(outItems).length, 'items', Object.keys(outSets).length, 'sets',
     'armor', armorOut.length, 'armorWithSet', armorOut.filter((o) => o.set).length,
@@ -210,14 +230,3 @@ await writeFile(new URL('version.json', OUT), JSON.stringify({ version, builtAt:
   await writeFile(new URL('builds.json', OUT), JSON.stringify({ format: 1, builds: out }));
 }
 
-// ---- 調査: フレームの対チャンピオン情報がどこにあるか ----
-if (process.env.DEBUG_FRAMES) {
-  const en = await getJson(ROOT + meta.jsonWorldComponentContentPaths.en.DestinyInventoryItemDefinition);
-  const sp = await getJson(ROOT + meta.jsonWorldComponentContentPaths.en.DestinySandboxPerkDefinition);
-  for (const name of ['Rapid-Fire Frame', 'Precision Frame', 'Aggressive Frame', 'Support Frame', 'Heavy Burst']) {
-    const hits = Object.entries(en).filter(([, d]) => d.displayProperties?.name === name && d.plug?.plugCategoryIdentifier === 'intrinsics').slice(0, 2);
-    for (const [h, d] of hits) {
-      console.log('FRAME', name, h, JSON.stringify({ desc: d.displayProperties.description, breakerType: d.breakerType, breakerTypeHash: d.breakerTypeHash, perks: (d.perks ?? []).map((p) => sp[p.perkHash]?.displayProperties?.name + '|' + sp[p.perkHash]?.displayProperties?.description?.slice(0, 80)), traitIds: d.traitIds, tooltip: d.tooltipNotifications?.map((t) => t.displayString) }).slice(0, 900));
-    }
-  }
-}

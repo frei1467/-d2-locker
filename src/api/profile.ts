@@ -51,7 +51,7 @@ export async function loadProfile(m: Manifest, mem?: { membershipType: number; m
       gearTier: inst.gearTier ?? 0,
       slot,
       damageType: inst.damageTypeHash ?? def.dm,
-      breaker: inst.breakerType || def.bk || undefined,
+      breaker: inst.breakerType || def.bk || undefined,  // フレームが変わる場合は下で上書き
     };
     const sk: any[] = sockets[raw.itemInstanceId]?.sockets ?? [];
     if (def.y === 16) {
@@ -72,6 +72,7 @@ export async function loadProfile(m: Manifest, mem?: { membershipType: number; m
       });
       item.perkColumns = cols;
       item.frame = sk.map((s) => s.plugHash).find((h) => h && m.items[h]?.pc === 'intrinsics');
+      if (!inst.breakerType && item.frame && m.items[item.frame]?.bk) item.breaker = m.items[item.frame].bk;
     } else {
       const st = stats[raw.itemInstanceId]?.stats ?? {};
       const base = STAT_HASHES.map((h) => st[h]?.value ?? 0);
