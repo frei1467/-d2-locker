@@ -60,3 +60,6 @@ export const subclassGroup = (pc?: string) => {
   const key = GROUP_ALIAS[last] ?? last;
   return SUBCLASS_GROUPS.findIndex(([k]) => k === key);
 };
+
+/** チャンピオン対策(BreakerType のenum値) */
+export const BREAKERS: [number, string][] = [[1, 'バリア'], [2, 'オーバーロード'], [3, 'アンストッパブル']];

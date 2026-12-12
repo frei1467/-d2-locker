@@ -96,3 +96,4 @@ a { color: var(--accent); }
 .perk-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px; margin: 6px 0; }
 .row.nowrap { flex-wrap: nowrap; }
 .row.nowrap > input { min-width: 0; }
+.breaker { display: inline-flex; align-items: center; margin-right: 6px; padding: 0 5px; border-radius: 6px; background: #2b2216; color: #f0b85a; font-size: .72rem; }

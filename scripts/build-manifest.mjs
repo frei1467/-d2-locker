@@ -31,12 +31,13 @@ await mkdir(OUT, { recursive: true });
 
 for (const lang of LANGS) {
   const paths = meta.jsonWorldComponentContentPaths[lang];
-  const [items, sets, perks, plugSets, damageTypes] = await Promise.all([
+  const [items, sets, perks, plugSets, damageTypes, breakers] = await Promise.all([
     getJson(ROOT + paths.DestinyInventoryItemDefinition),
     getJson(ROOT + paths.DestinyEquipableItemSetDefinition).catch(() => ({})),
     getJson(ROOT + paths.DestinySandboxPerkDefinition),
     getJson(ROOT + paths.DestinyPlugSetDefinition),
     getJson(ROOT + paths.DestinyDamageTypeDefinition),
+    getJson(ROOT + paths.DestinyBreakerTypeDefinition).catch(() => ({})),
   ]);
   const PERK_PC = /^(barrels|tubes|bowstrings|blades|scopes|hafts|magazines|magazines_gl|arrows|batteries|guards|grips|stocks|frames|origins)$/;
   const DUMMY_CAT = 3109687656;
@@ -75,6 +76,7 @@ for (const lang of LANGS) {
         if (d.defaultDamageTypeHash) o.dm = d.defaultDamageTypeHash;
         if (d.equippingBlock?.ammoType) o.am = d.equippingBlock.ammoType;
         if (d.collectibleHash) o.cl = 1;
+        if (d.breakerType) o.bk = d.breakerType;
         if (!(d.itemCategoryHashes ?? []).includes(DUMMY_CAT)) {
           const pk = perkPools(d);
           if (pk.length) o.pk = pk;
@@ -132,13 +134,20 @@ for (const lang of LANGS) {
     if (t.displayProperties?.name) outDamage[hash] = { n: t.displayProperties.name, i: t.displayProperties.icon ?? '' };
   }
 
-  await writeFile(new URL(`${lang}.json`, OUT), JSON.stringify({ format: 5, version, lang, items: outItems, sets: outSets, damage: outDamage }));
+  // チャンピオン対策の種類(enum値 → 名前・アイコン)
+  const outBreakers = {};
+  for (const b of Object.values(breakers)) {
+    if (b.enumValue && b.displayProperties?.name) outBreakers[b.enumValue] = { n: b.displayProperties.name, i: b.displayProperties.icon ?? '' };
+  }
+
+  await writeFile(new URL(`${lang}.json`, OUT), JSON.stringify({ format: 6, version, lang, items: outItems, sets: outSets, damage: outDamage, breakers: outBreakers }));
   const armorOut = Object.values(outItems).filter((o) => o.y === 2);
   console.log(lang, Object.keys(outItems).length, 'items', Object.keys(outSets).length, 'sets',
     'armor', armorOut.length, 'armorWithSet', armorOut.filter((o) => o.set).length,
     'subclasses', Object.values(outItems).filter((o) => o.y === 16).length,
     'armorWithModSockets', armorOut.filter((o) => o.ms).length,
-    'weaponsWithPerks', Object.values(outItems).filter((o) => o.pk).length);
+    'weaponsWithPerks', Object.values(outItems).filter((o) => o.pk).length,
+    'weaponsWithBreaker', Object.values(outItems).filter((o) => o.bk).length, 'breakerTypes', JSON.stringify(Object.keys(breakers).length));
   if (lang === LANGS[0]) {
     const firstSet = Object.values(sets)[0];
     console.log('sample set keys', firstSet && Object.keys(firstSet), JSON.stringify(firstSet?.setItems?.slice?.(0, 2)));

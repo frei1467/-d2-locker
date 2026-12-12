@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'preact/hooks';
-import { BUNGIE, CLASS_NAMES, DAMAGE_ORDER, SLOT_NAMES, TIER_EXOTIC, WEAPON_BUCKETS } from '../config';
+import { BREAKERS, CLASS_NAMES, DAMAGE_ORDER, SLOT_NAMES, TIER_EXOTIC, WEAPON_BUCKETS } from '../config';
 import { moveItem, setLock } from '../api/actions';
 import { tags as tagStore, type Tag } from '../store';
 import type { Item, Manifest, Profile } from '../types';
-import { Icon, ItemTile, ownerLabel } from '../ui';
+import { DmgBreaker, Icon, ItemTile, ownerLabel } from '../ui';
 import { matchesWish, norm, wishes } from '../wish';
 
 type Sort = 'standard' | 'power' | 'tier';
@@ -13,6 +13,7 @@ export function Weapons({ profile, manifest }: { profile: Profile; manifest: Man
   const [slot, setSlot] = useState(0);
   const [loc, setLoc] = useState('all');
   const [element, setElement] = useState(0);
+  const [breaker, setBreaker] = useState(0);
   const [flag, setFlag] = useState('');
   const [sort, setSort] = useState<Sort>('standard');
   const [openItem, setOpenItem] = useState<string | null>(null);
@@ -30,6 +31,7 @@ export function Weapons({ profile, manifest }: { profile: Profile; manifest: Man
       const parts = [it.def.n, it.def.tn ?? '', ownerLabel(it, profile.characters), frameName(it)];
       for (const c of it.perkColumns!) for (const h of c) parts.push(manifest.items[h]?.n ?? '');
       if (it.damageType) parts.push(manifest.damage?.[it.damageType]?.n ?? '');
+      if (it.breaker) parts.push(BREAKERS.find(([k]) => k === it.breaker)?.[1] ?? '');
       m.set(it.id, norm(parts.join(' ')));
     }
     return m;
@@ -38,7 +40,7 @@ export function Weapons({ profile, manifest }: { profile: Profile; manifest: Man
   const elements = DAMAGE_ORDER.filter((d) => manifest.damage?.[d]);
 
   const tokens = norm(text).split(/\s+/).filter(Boolean);
-  const filtering = tokens.length > 0 || !!flag || !!element;
+  const filtering = tokens.length > 0 || !!flag || !!element || !!breaker;
 
   const list = useMemo(() => {
     const dmgIdx = (i: Item) => { const k = DAMAGE_ORDER.indexOf(i.damageType ?? 0); return k < 0 ? 99 : k; };
@@ -47,6 +49,7 @@ export function Weapons({ profile, manifest }: { profile: Profile; manifest: Man
       if (loc === 'vault' && it.owner !== 'vault') return false;
       if (loc !== 'all' && loc !== 'vault' && it.owner !== loc) return false;
       if (element && it.damageType !== element) return false;
+      if (breaker && it.breaker !== breaker) return false;
       if (flag === 'exotic' && it.def.t !== TIER_EXOTIC) return false;
       if (flag === 'wish' && !wishHit.has(it.id)) return false;
       if (flag === 'junk' && tagMap[it.id] !== 'junk') return false;
@@ -65,7 +68,7 @@ export function Weapons({ profile, manifest }: { profile: Profile; manifest: Man
       frameName(a).localeCompare(frameName(b), 'ja') ||
       a.def.n.localeCompare(b.def.n, 'ja'));
     return r;
-  }, [weapons, slot, loc, element, flag, sort, text, tagMap, wishHit]);
+  }, [weapons, slot, loc, element, breaker, flag, sort, text, tagMap, wishHit]);
 
   // スロット → 武器種 でグループ化
   const groups = useMemo(() => {
@@ -90,7 +93,6 @@ export function Weapons({ profile, manifest }: { profile: Profile; manifest: Man
     catch (e: any) { setBusy({ id: it.id, msg: e.message }); }
     force((x) => x + 1);
   };
-  const dmgIcon = (d?: number) => d && manifest.damage?.[d]?.i ? <img class="dmg" src={BUNGIE + manifest.damage[d].i} alt="" /> : null;
 
   let lastSlot = 0;
   return (
@@ -110,6 +112,10 @@ export function Weapons({ profile, manifest }: { profile: Profile; manifest: Man
           <select value={element} onChange={(e) => setElement(Number(e.currentTarget.value))}>
             <option value={0}>全属性</option>
             {elements.map((d) => <option value={d}>{manifest.damage![d].n}</option>)}
+          </select>
+          <select value={breaker} onChange={(e) => setBreaker(Number(e.currentTarget.value))}>
+            <option value={0}>チャンピオン指定なし</option>
+            {BREAKERS.map(([k, n]) => <option value={k}>{n}</option>)}
           </select>
           <select value={flag} onChange={(e) => setFlag(e.currentTarget.value)}>
             <option value="">絞り込みなし</option>
@@ -150,7 +156,7 @@ export function Weapons({ profile, manifest }: { profile: Profile; manifest: Man
                     <div class={tagMap[it.id] === 'junk' ? 'card junk' : 'card'}>
                       <ItemTile item={it} onClick={() => setOpenItem(openItem === it.id ? null : it.id)} extra={
                         <div class="tile-sub">
-                          {dmgIcon(it.damageType)}{frameName(it)} · {ownerLabel(it, profile.characters)}{it.equipped ? '(装備中)' : ''}
+                          <DmgBreaker m={manifest} dmg={it.damageType} breaker={it.breaker} />{frameName(it)} · {ownerLabel(it, profile.characters)}{it.equipped ? '(装備中)' : ''}
                           {wishHit.has(it.id) ? <span class="badge">★ウィッシュ</span> : null}
                           {tagMap[it.id] === 'keep' ? <span class="badge">残す</span> : null}
                         </div>} />

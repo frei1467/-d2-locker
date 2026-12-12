@@ -1,4 +1,4 @@
-import { ICON_ROOT, TIER_EXOTIC } from './config';
+import { BREAKERS, BUNGIE, ICON_ROOT, TIER_EXOTIC } from './config';
 import type { DefItem, Item } from './types';
 
 export function Icon({ def, size = 40, title }: { def?: DefItem; size?: number; title?: string }) {
@@ -46,5 +46,18 @@ export function StatLine({ stats, mods }: { stats: number[]; mods?: number[] }) 
       ))}
       <span class="stat"><small>合計</small> {stats.reduce((a, b) => a + b, 0)}</span>
     </div>
+  );
+}
+
+/** 属性とチャンピオン対策のアイコン・名前 */
+export function DmgBreaker({ m, dmg, breaker }: { m: { damage?: Record<string, { n: string; i: string }>; breakers?: Record<string, { n: string; i: string }> }; dmg?: number; breaker?: number }) {
+  const d = dmg ? m.damage?.[dmg] : undefined;
+  const b = breaker ? m.breakers?.[breaker] : undefined;
+  const bName = breaker ? BREAKERS.find(([k]) => k === breaker)?.[1] : undefined;
+  return (
+    <>
+      {d?.i ? <img class="dmg" src={BUNGIE + d.i} alt="" title={d.n} /> : null}
+      {bName ? <span class="breaker" title={b?.n ?? bName}>{b?.i ? <img class="dmg" src={BUNGIE + b.i} alt="" /> : null}{bName}</span> : null}
+    </>
   );
 }

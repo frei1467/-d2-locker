@@ -51,6 +51,7 @@ export async function loadProfile(m: Manifest, mem?: { membershipType: number; m
       gearTier: inst.gearTier ?? 0,
       slot,
       damageType: inst.damageTypeHash ?? def.dm,
+      breaker: inst.breakerType || def.bk || undefined,
     };
     const sk: any[] = sockets[raw.itemInstanceId]?.sockets ?? [];
     if (def.y === 16) {

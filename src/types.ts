@@ -1,13 +1,14 @@
 export interface DefItem {
   n: string; i?: string; y?: number; t?: number; c?: number; b?: number; tn?: string;
   set?: number; pc?: string; s?: [number, number][]; d?: string;
-  dm?: number; am?: number; cl?: number; pk?: number[][];
+  dm?: number; am?: number; cl?: number; pk?: number[][]; bk?: number;
   /** 防具のMODソケット [番号, 空プラグ] */ ms?: [number, number][]; ec?: number;
 }
 export interface DefSet { n: string; p: { c: number; n: string; d: string }[] }
 export interface Manifest {
   version: string; lang: string; items: Record<string, DefItem>; sets: Record<string, DefSet>;
   damage?: Record<string, { n: string; i: string }>;
+  breakers?: Record<string, { n: string; i: string }>;
 }
 
 export interface Character { id: string; classType: number; light: number; emblem?: string }
@@ -25,6 +26,8 @@ export interface Item {
   gearTier: number;
   slot: number;            // bucketTypeHash of real slot
   damageType?: number;
+  /** チャンピオン対策 1:バリア 2:オーバーロード 3:アンストッパブル */
+  breaker?: number;
   /** 武器: アーキタイプ(内在パーク) */
   frame?: number;
   /** サブクラス: 構成ソケット / 防具: MODソケット */

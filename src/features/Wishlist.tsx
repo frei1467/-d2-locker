@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'preact/hooks';
-import { BUNGIE, SLOT_NAMES, WEAPON_BUCKETS } from '../config';
+import { BREAKERS, SLOT_NAMES, WEAPON_BUCKETS } from '../config';
 import type { DefItem, Manifest, Profile, Wish } from '../types';
-import { Icon, Modal } from '../ui';
+import { DmgBreaker, Icon, Modal } from '../ui';
 import { canAssign, matchesWish, norm, wishes } from '../wish';
 
 interface CatalogWeapon { hash: number; def: DefItem; cols: string[][]; colHashes: number[][]; search: string }
@@ -43,6 +43,7 @@ export function Wishlist({ profile, manifest }: { profile: Profile; manifest: Ma
   const [type, setType] = useState('');
   const [element, setElement] = useState(0);
   const [ammo, setAmmo] = useState(0);
+  const [breaker, setBreaker] = useState(0);
   const [slot, setSlot] = useState(0);
   // パーク指定は「左の列」「右の列」の2枠。枠内は「どれか」、枠同士は「かつ」。どちらの列かは判定で区別しない
   const [perkGroups, setPerkGroups] = useState<string[][]>([[], []]);
@@ -68,17 +69,18 @@ export function Wishlist({ profile, manifest }: { profile: Profile; manifest: Ma
 
   const results = useMemo(() => {
     const t = norm(text).split(/\s+/).filter(Boolean);
-    if (!t.length && !type && !element && !ammo && !slot && !perks.length) return [];
+    if (!t.length && !type && !element && !ammo && !slot && !breaker && !perks.length) return [];
     return catalog.filter((c) => {
       if (type && c.def.tn !== type) return false;
       if (element && c.def.dm !== element) return false;
       if (ammo && c.def.am !== ammo) return false;
       if (slot && c.def.b !== slot) return false;
+      if (breaker && c.def.bk !== breaker) return false;
       if (!t.every((x) => c.search.includes(x))) return false;
       if (perks.length && !canAssign(perkGroups, c.cols.map((col) => new Set(col)))) return false;
       return true;
     });
-  }, [catalog, text, type, element, ammo, slot, perkGroups]);
+  }, [catalog, text, type, element, ammo, slot, breaker, perkGroups]);
 
   const ownedCount = (name: string) => profile.items.filter((i) => i.def.n === name).length;
   const openEditor = (w: CatalogWeapon, existing?: Wish) => setEditing({
@@ -92,7 +94,6 @@ export function Wishlist({ profile, manifest }: { profile: Profile; manifest: Ma
     setEditing(null);
   };
 
-  const dmgIcon = (d?: number) => d && manifest.damage?.[d]?.i ? <img class="dmg" src={BUNGIE + manifest.damage[d].i} alt="" /> : null;
 
   return (
     <section>
@@ -104,7 +105,7 @@ export function Wishlist({ profile, manifest }: { profile: Profile; manifest: Ma
       {editing && (
         <div class="panel editor">
           <div class="row between">
-            <span class="row"><Icon def={editing.w.def} /> <strong>{editing.w.def.n}</strong> {dmgIcon(editing.w.def.dm)}</span>
+            <span class="row"><Icon def={editing.w.def} /> <strong>{editing.w.def.n}</strong> <DmgBreaker m={manifest} dmg={editing.w.def.dm} breaker={editing.w.def.bk} /></span>
             <button class="ghost" onClick={() => setEditing(null)}>✕</button>
           </div>
           <p class="muted">欲しいパークをタップ(同じ列で複数選ぶと「どれか1つ」)。何も選ばない列は何でも可。</p>
@@ -145,6 +146,9 @@ export function Wishlist({ profile, manifest }: { profile: Profile; manifest: Ma
               <select value={slot} onChange={(e) => setSlot(Number(e.currentTarget.value))}>
                 <option value={0}>全スロット</option>{WEAPON_BUCKETS.map((b) => <option value={b}>{SLOT_NAMES[b]}</option>)}
               </select>
+              <select value={breaker} onChange={(e) => setBreaker(Number(e.currentTarget.value))}>
+                <option value={0}>チャンピオン指定なし</option>{BREAKERS.map(([k, n]) => <option value={k}>{n}</option>)}
+              </select>
             </div>
             <div class="perk-boxes">
               {['左の列', '右の列'].map((label, gi) => (
@@ -162,7 +166,7 @@ export function Wishlist({ profile, manifest }: { profile: Profile; manifest: Ma
                   <Icon def={c.def} />
                   <div class="tile-body">
                     <div class={c.def.t === 6 ? 'tile-name exotic-text' : 'tile-name'}>{c.def.n}</div>
-                    <div class="tile-sub">{dmgIcon(c.def.dm)}{c.def.tn} · {AMMO[c.def.am ?? 0]}{ownedCount(c.def.n) ? ` · 所持${ownedCount(c.def.n)}` : ''}</div>
+                    <div class="tile-sub"><DmgBreaker m={manifest} dmg={c.def.dm} breaker={c.def.bk} />{c.def.tn} · {AMMO[c.def.am ?? 0]}{ownedCount(c.def.n) ? ` · 所持${ownedCount(c.def.n)}` : ''}</div>
                     {perks.length > 0 && <div class="tile-sub">{c.cols.flat().filter((n) => perks.includes(n)).join(' / ')}</div>}
                   </div>
                 </div>
