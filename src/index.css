@@ -91,3 +91,5 @@ button.primary-sm { background: var(--accent); color: #000; border: 0; font-weig
 .plan { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; }
 .warn { color: #f0b85a; font-size: .8rem; }
 a { color: var(--accent); }
+.perk-boxes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+.perk-box { background: #181b20; border-radius: 6px; padding: 6px; min-width: 0; }

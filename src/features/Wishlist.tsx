@@ -44,14 +44,14 @@ export function Wishlist({ profile, manifest }: { profile: Profile; manifest: Ma
   const [element, setElement] = useState(0);
   const [ammo, setAmmo] = useState(0);
   const [slot, setSlot] = useState(0);
-  const [perkQuery, setPerkQuery] = useState('');
-  const [perks, setPerks] = useState<string[]>([]);
+  // パーク指定は「左の列」「右の列」の2枠。枠内は「どれか」、枠同士は「かつ」。どちらの列かは判定で区別しない
+  const [perkGroups, setPerkGroups] = useState<string[][]>([[], []]);
+  const perks = perkGroups.flat();
   const [shown, setShown] = useState(LIMIT);
   const [editing, setEditing] = useState<{ w: CatalogWeapon; sel: string[][]; note: string; id?: string } | null>(null);
   const [saved, setSaved] = useState<Wish[]>(wishes.all());
 
   const persist = (list: Wish[]) => { wishes.save(list); setSaved(list); };
-  const suggestions = perkQuery ? allPerks.filter(([n]) => norm(n).includes(norm(perkQuery)) && !perks.includes(n)).slice(0, 12) : [];
 
   const results = useMemo(() => {
     const t = norm(text).split(/\s+/).filter(Boolean);
@@ -62,10 +62,10 @@ export function Wishlist({ profile, manifest }: { profile: Profile; manifest: Ma
       if (ammo && c.def.am !== ammo) return false;
       if (slot && c.def.b !== slot) return false;
       if (!t.every((x) => c.search.includes(x))) return false;
-      if (perks.length && !canAssign(perks.map((p) => [p]), c.cols.map((col) => new Set(col)))) return false;
+      if (perks.length && !canAssign(perkGroups, c.cols.map((col) => new Set(col)))) return false;
       return true;
     });
-  }, [catalog, text, type, element, ammo, slot, perks]);
+  }, [catalog, text, type, element, ammo, slot, perkGroups]);
 
   const ownedCount = (name: string) => profile.items.filter((i) => i.def.n === name).length;
   const openEditor = (w: CatalogWeapon, existing?: Wish) => setEditing({
@@ -133,13 +133,13 @@ export function Wishlist({ profile, manifest }: { profile: Profile; manifest: Ma
                 <option value={0}>全スロット</option>{WEAPON_BUCKETS.map((b) => <option value={b}>{SLOT_NAMES[b]}</option>)}
               </select>
             </div>
-            <input value={perkQuery} onInput={(e) => setPerkQuery(e.currentTarget.value)} placeholder="パークで絞り込み(例: 無頼)" />
-            {suggestions.length > 0 && (
-              <div class="suggest">{suggestions.map(([n, h]) => (
-                <button class="chip" onClick={() => { setPerks([...perks, n]); setPerkQuery(''); }}><Icon def={manifest.items[h]} size={20} /> {n}</button>
-              ))}</div>
-            )}
-            <div class="chips">{perks.map((n) => <button class="chip on" onClick={() => setPerks(perks.filter((x) => x !== n))}>{n} ✕</button>)}</div>
+            <div class="perk-boxes">
+              {['左の列', '右の列'].map((label, gi) => (
+                <PerkBox label={label} allPerks={allPerks} manifest={manifest} value={perkGroups[gi]}
+                  onChange={(v) => setPerkGroups(perkGroups.map((g, i) => (i === gi ? v : g)))} />
+              ))}
+            </div>
+            <p class="muted">2つの枠の両方に当てはまる武器を探します(枠の中で複数選ぶと「どれか」)。左右どちらの列にあるかは区別しません。</p>
           </div>
           <p class="muted">{results.length ? `${results.length}件` : '条件を入れると、ゲーム内の武器から検索します'}</p>
           <div class="list">
@@ -184,5 +184,24 @@ export function Wishlist({ profile, manifest }: { profile: Profile; manifest: Ma
         </div>
       )}
     </section>
+  );
+}
+
+function PerkBox({ label, allPerks, manifest, value, onChange }: {
+  label: string; allPerks: [string, number][]; manifest: Manifest; value: string[]; onChange: (v: string[]) => void;
+}) {
+  const [q, setQ] = useState('');
+  const sugg = q ? allPerks.filter(([n]) => norm(n).includes(norm(q)) && !value.includes(n)).slice(0, 10) : [];
+  return (
+    <div class="perk-box">
+      <small class="muted">{label}</small>
+      <input value={q} onInput={(e) => setQ(e.currentTarget.value)} placeholder={label === '左の列' ? '例: 暴れん坊' : '例: キルクリップ'} />
+      {sugg.length > 0 && (
+        <div class="suggest">{sugg.map(([n, h]) => (
+          <button class="chip" onClick={() => { onChange([...value, n]); setQ(''); }}><Icon def={manifest.items[h]} size={20} /> {n}</button>
+        ))}</div>
+      )}
+      <div class="chips">{value.map((n) => <button class="chip on" onClick={() => onChange(value.filter((x) => x !== n))}>{n} ✕</button>)}</div>
+    </div>
   );
 }
