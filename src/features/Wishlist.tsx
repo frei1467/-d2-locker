@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'preact/hooks';
 import { BUNGIE, SLOT_NAMES, WEAPON_BUCKETS } from '../config';
 import type { DefItem, Manifest, Profile, Wish } from '../types';
-import { Icon } from '../ui';
+import { Icon, Modal } from '../ui';
 import { canAssign, matchesWish, norm, wishes } from '../wish';
 
 interface CatalogWeapon { hash: number; def: DefItem; cols: string[][]; colHashes: number[][]; search: string }
@@ -52,6 +52,19 @@ export function Wishlist({ profile, manifest }: { profile: Profile; manifest: Ma
   const [saved, setSaved] = useState<Wish[]>(wishes.all());
 
   const persist = (list: Wish[]) => { wishes.save(list); setSaved(list); };
+
+  // 武器種などの絞り込みに合う武器に出るパーク(一覧から選ぶ用)
+  const listPerks = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const c of catalog) {
+      if (type && c.def.tn !== type) continue;
+      if (element && c.def.dm !== element) continue;
+      if (ammo && c.def.am !== ammo) continue;
+      if (slot && c.def.b !== slot) continue;
+      c.colHashes.forEach((col, i) => col.forEach((h, j) => { if (!m.has(c.cols[i][j])) m.set(c.cols[i][j], h); }));
+    }
+    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], 'ja'));
+  }, [catalog, type, element, ammo, slot]);
 
   const results = useMemo(() => {
     const t = norm(text).split(/\s+/).filter(Boolean);
@@ -135,7 +148,7 @@ export function Wishlist({ profile, manifest }: { profile: Profile; manifest: Ma
             </div>
             <div class="perk-boxes">
               {['左の列', '右の列'].map((label, gi) => (
-                <PerkBox label={label} allPerks={allPerks} manifest={manifest} value={perkGroups[gi]}
+                <PerkBox label={label} allPerks={allPerks} listPerks={listPerks} manifest={manifest} value={perkGroups[gi]}
                   onChange={(v) => setPerkGroups(perkGroups.map((g, i) => (i === gi ? v : g)))} />
               ))}
             </div>
@@ -187,21 +200,49 @@ export function Wishlist({ profile, manifest }: { profile: Profile; manifest: Ma
   );
 }
 
-function PerkBox({ label, allPerks, manifest, value, onChange }: {
-  label: string; allPerks: [string, number][]; manifest: Manifest; value: string[]; onChange: (v: string[]) => void;
+function PerkBox({ label, allPerks, listPerks, manifest, value, onChange }: {
+  label: string; allPerks: [string, number][]; listPerks: [string, number][]; manifest: Manifest; value: string[]; onChange: (v: string[]) => void;
 }) {
   const [q, setQ] = useState('');
+  const [listOpen, setListOpen] = useState(false);
+  const [traitsOnly, setTraitsOnly] = useState(true);
+  const [lq, setLq] = useState('');
+  const shown = listPerks.filter(([n, h]) => (!traitsOnly || manifest.items[h]?.pc === 'frames') && (!lq || norm(n).includes(norm(lq))));
   const sugg = q ? allPerks.filter(([n]) => norm(n).includes(norm(q)) && !value.includes(n)).slice(0, 10) : [];
   return (
     <div class="perk-box">
       <small class="muted">{label}</small>
-      <input value={q} onInput={(e) => setQ(e.currentTarget.value)} placeholder={label === '左の列' ? '例: 暴れん坊' : '例: キルクリップ'} />
+      <div class="row nowrap">
+        <input value={q} onInput={(e) => setQ(e.currentTarget.value)} placeholder={label === '左の列' ? '例: 暴れん坊' : '例: キルクリップ'} />
+        <button class="tiny" onClick={() => setListOpen(true)}>一覧</button>
+      </div>
       {sugg.length > 0 && (
         <div class="suggest">{sugg.map(([n, h]) => (
           <button class="chip" onClick={() => { onChange([...value, n]); setQ(''); }}><Icon def={manifest.items[h]} size={20} /> {n}</button>
         ))}</div>
       )}
       <div class="chips">{value.map((n) => <button class="chip on" onClick={() => onChange(value.filter((x) => x !== n))}>{n} ✕</button>)}</div>
+      {listOpen && (
+        <Modal title={`${label}のパークを選ぶ`} onClose={() => setListOpen(false)}>
+          <input value={lq} onInput={(e) => setLq(e.currentTarget.value)} placeholder="一覧を絞り込み" />
+          <div class="row">
+            <label class="check"><input type="checkbox" checked={traitsOnly} onChange={(e) => setTraitsOnly(e.currentTarget.checked)} /> 特性パーク(3・4列目)のみ</label>
+            <span class="muted">{shown.length}件 · 武器種などの絞り込みに連動</span>
+          </div>
+          <div class="perk-list">
+            {shown.map(([n, h]) => {
+              const on = value.includes(n);
+              return (
+                <button class={on ? 'perk-btn on' : 'perk-btn'} title={manifest.items[h]?.d}
+                  onClick={() => onChange(on ? value.filter((x) => x !== n) : [...value, n])}>
+                  <Icon def={manifest.items[h]} size={24} /> {n}
+                </button>
+              );
+            })}
+          </div>
+          <div class="row"><button class="primary" onClick={() => setListOpen(false)}>決定({value.length})</button></div>
+        </Modal>
+      )}
     </div>
   );
 }

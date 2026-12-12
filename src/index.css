@@ -93,3 +93,6 @@ button.primary-sm { background: var(--accent); color: #000; border: 0; font-weig
 a { color: var(--accent); }
 .perk-boxes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
 .perk-box { background: #181b20; border-radius: 6px; padding: 6px; min-width: 0; }
+.perk-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px; margin: 6px 0; }
+.row.nowrap { flex-wrap: nowrap; }
+.row.nowrap > input { min-width: 0; }
