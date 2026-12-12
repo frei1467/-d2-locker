@@ -1,4 +1,4 @@
-import { ARMOR_BUCKETS, ARMOR_MOD_PC, PERK_PC, STAT_HASHES, WEAPON_BUCKETS } from '../config';
+import { ARMOR_BUCKETS, ARMOR_MOD_PC, BUCKETS, PERK_PC, STAT_HASHES, WEAPON_BUCKETS, subclassGroup } from '../config';
 import type { Character, Item, Manifest, Profile } from '../types';
 import { getToken } from './auth';
 import { bungie } from './bungie';
@@ -36,9 +36,9 @@ export async function loadProfile(m: Manifest, mem?: { membershipType: number; m
   const add = (raw: any, owner: string, equipped: boolean) => {
     if (!raw.itemInstanceId) return;
     const def = m.items[raw.itemHash];
-    if (!def || (def.y !== 2 && def.y !== 3)) return;
+    if (!def || (def.y !== 2 && def.y !== 3 && def.y !== 16)) return;
     const slot = def.b ?? raw.bucketHash;
-    if (!ARMOR_BUCKETS.includes(slot) && !WEAPON_BUCKETS.includes(slot)) return;
+    if (!ARMOR_BUCKETS.includes(slot) && !WEAPON_BUCKETS.includes(slot) && slot !== BUCKETS.subclass) return;
     const inst = instances[raw.itemInstanceId] ?? {};
     const item: Item = {
       id: raw.itemInstanceId,
@@ -53,7 +53,13 @@ export async function loadProfile(m: Manifest, mem?: { membershipType: number; m
       damageType: inst.damageTypeHash ?? def.dm,
     };
     const sk: any[] = sockets[raw.itemInstanceId]?.sockets ?? [];
-    if (def.y === 3) {
+    if (def.y === 16) {
+      const opts = reusable[raw.itemInstanceId]?.plugs ?? {};
+      item.sockets = sk.map((s, i) => ({
+        index: i, plug: s.plugHash,
+        options: (opts[i] ?? []).filter((p: any) => p.canInsert !== false).map((p: any) => p.plugItemHash),
+      })).filter((s) => s.plug && subclassGroup(m.items[s.plug]?.pc) >= 0);
+    } else if (def.y === 3) {
       const opts = reusable[raw.itemInstanceId]?.plugs ?? {};
       const cols: number[][] = [];
       sk.forEach((s, i) => {
@@ -78,6 +84,7 @@ export async function loadProfile(m: Manifest, mem?: { membershipType: number; m
         }
       }
       item.stats = base;
+      item.sockets = (def.ms ?? []).map(([i, empty]) => ({ index: i, plug: sk[i]?.plugHash ?? empty, empty }));
     }
     items.push(item);
   };

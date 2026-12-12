@@ -11,7 +11,7 @@ import { exportData, importData } from './store';
 import type { Manifest, Profile } from './types';
 
 type Tab = 'weapons' | 'wish' | 'loadouts' | 'vault' | 'settings';
-const TABS: [Tab, string][] = [['weapons', '武器'], ['wish', 'ウィッシュ'], ['loadouts', 'ロードアウト'], ['vault', '保管庫整理'], ['settings', '設定']];
+const TABS: [Tab, string][] = [['weapons', '武器'], ['loadouts', 'ロードアウト'], ['vault', '保管庫整理'], ['wish', 'ウィッシュ'], ['settings', '設定']];
 
 export function App() {
   const [loggedIn, setLoggedIn] = useState(!!getToken());

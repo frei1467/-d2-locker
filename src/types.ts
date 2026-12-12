@@ -2,6 +2,7 @@ export interface DefItem {
   n: string; i?: string; y?: number; t?: number; c?: number; b?: number; tn?: string;
   set?: number; pc?: string; s?: [number, number][]; d?: string;
   dm?: number; am?: number; cl?: number; pk?: number[][];
+  /** 防具のMODソケット [番号, 空プラグ] */ ms?: [number, number][]; ec?: number;
 }
 export interface DefSet { n: string; p: { c: number; n: string; d: string }[] }
 export interface Manifest {
@@ -26,17 +27,25 @@ export interface Item {
   damageType?: number;
   /** 武器: アーキタイプ(内在パーク) */
   frame?: number;
+  /** サブクラス: 構成ソケット / 防具: MODソケット */
+  sockets?: SocketInfo[];
   /** 武器: 各列で選べるパーク(現在のプラグ含む) */
   perkColumns?: number[][];
   /** 防具: MODを除いたステータス(STATS順) */
   stats?: number[];
 }
 
+export interface SocketInfo { index: number; plug: number; options?: number[]; empty?: number }
+
 export interface Profile { characters: Character[]; items: Item[]; membershipType: number; membershipId: string }
 
 export interface SavedLoadout {
   id: string; name: string; classType: number; itemIds: string[];
   stats?: number[]; mods?: number[]; note?: string; createdAt: string;
+  /** サブクラス構成: ソケット番号 -> プラグ */
+  subclass?: { hash: number; plugs: [number, number][] };
+  /** 防具MOD: アイテムID -> [ソケット番号, プラグ][] */
+  armorMods?: Record<string, [number, number][]>;
 }
 
 export interface Wish {

@@ -24,6 +24,7 @@ export const BUCKETS = {
   legs: 20886954,
   classItem: 1585787867,
   vault: 138197802,
+  subclass: 3284755031,
 } as const;
 export const ARMOR_BUCKETS: number[] = [BUCKETS.helmet, BUCKETS.gauntlets, BUCKETS.chest, BUCKETS.legs, BUCKETS.classItem];
 export const WEAPON_BUCKETS: number[] = [BUCKETS.kinetic, BUCKETS.energy, BUCKETS.power];
@@ -47,3 +48,10 @@ export const ARMOR_MOD_PC = /^enhancements\./;
 
 /** 属性の並び順: キネティック, アーク, ソーラー, ボイド, ステイシス, ストランド */
 export const DAMAGE_ORDER = [3373582085, 2303181850, 1847026933, 3454344768, 151347233, 3949783978];
+
+/** サブクラスのソケット種別(プラグカテゴリ末尾 → 表示名)。表示順もこの順 */
+export const SUBCLASS_GROUPS: [string, string][] = [
+  ['supers', 'スーパー'], ['class_abilities', 'クラスアビリティ'], ['movement', 'ジャンプ'],
+  ['melee', '近接'], ['grenades', 'グレネード'], ['aspects', 'アスペクト'], ['fragments', 'フラグメント'],
+];
+export const subclassGroup = (pc?: string) => SUBCLASS_GROUPS.findIndex(([k]) => pc?.endsWith('.' + k));

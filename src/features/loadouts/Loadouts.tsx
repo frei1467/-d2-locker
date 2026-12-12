@@ -1,11 +1,13 @@
 import { useState } from 'preact/hooks';
-import { CLASS_NAMES, WEAPON_BUCKETS } from '../../config';
-import { equipItems } from '../../api/actions';
+import { BUCKETS, CLASS_NAMES, WEAPON_BUCKETS } from '../../config';
+import { applyArmorMods, applySubclass, equipItems } from '../../api/actions';
+import { planStatMods } from '../../mods';
 import { loadouts } from '../../store';
 import type { Item, Manifest, Profile, SavedLoadout } from '../../types';
 import { Icon, StatLine } from '../../ui';
 import { LOADOUT_SLOTS, LoadoutEditor } from './LoadoutEditor';
 import { Optimizer } from './Optimizer';
+import { SubclassSummary } from './SubclassEditor';
 
 interface Props { profile: Profile; manifest: Manifest; onChanged: () => void }
 
@@ -30,14 +32,27 @@ export function Loadouts({ profile, manifest, onChanged }: Props) {
     ({ id: crypto.randomUUID(), name: '', classType, itemIds, createdAt: new Date().toISOString(), ...extra });
   const itemsOf = (l: SavedLoadout) => l.itemIds.map((id) => profile.items.find((i) => i.id === id)).filter(Boolean) as Item[];
 
-  const equip = async (ids: string[]) => {
+  const equip = async (ids: string[], l?: Pick<SavedLoadout, 'subclass' | 'armorMods'>) => {
     const items = ids.map((id) => profile.items.find((i) => i.id === id)).filter(Boolean) as Item[];
-    const missing = ids.length - items.length;
+    const notes: string[] = [];
+    if (ids.length > items.length) notes.push(`見つからないアイテム${ids.length - items.length}個`);
     try {
       await equipItems(profile, charId, items, setStatus);
-      setStatus(missing ? `装備しました(見つからないアイテムが${missing}個ありました)` : '装備しました');
-    } catch (e: any) { setStatus(e.message); }
+      if (l?.armorMods) {
+        const f = await applyArmorMods(profile, manifest, charId, l.armorMods, setStatus);
+        if (f) notes.push(`MOD ${f}個を付けられませんでした`);
+      }
+      if (l?.subclass) {
+        const f = await applySubclass(profile, manifest, charId, l.subclass, setStatus);
+        if (f) notes.push(`サブクラスの${f}か所を設定できませんでした`);
+      }
+      setStatus(notes.length ? `装備しました(${notes.join('、')})` : '装備しました');
+    } catch (e: any) { setStatus(e.message + (notes.length ? `(${notes.join('、')})` : '')); }
     onChanged();
+  };
+  const currentSubclass = () => {
+    const s = profile.items.find((i) => i.owner === charId && i.equipped && i.slot === BUCKETS.subclass);
+    return s ? { hash: s.hash, plugs: (s.sockets ?? []).map((x) => [x.index, x.plug] as [number, number]) } : undefined;
   };
 
   const mine = saved.filter((l) => l.classType === classType);
@@ -61,7 +76,11 @@ export function Loadouts({ profile, manifest, onChanged }: Props) {
         <>
           <div class="row">
             <button onClick={() => setEditing(blank([], { name: '新しいロードアウト' }))}>+ 新規作成</button>
-            <button onClick={() => setEditing(blank(profile.items.filter((i) => i.owner === charId && i.equipped && LOADOUT_SLOTS.includes(i.slot)).map((i) => i.id), { name: `${CLASS_NAMES[classType]} 現在の装備` }))}>現在の装備から作成</button>
+            <button onClick={() => {
+              const eq = profile.items.filter((i) => i.owner === charId && i.equipped && LOADOUT_SLOTS.includes(i.slot));
+              const armorMods = Object.fromEntries(eq.filter((i) => i.sockets?.length && i.stats).map((i) => [i.id, i.sockets!.map((s) => [s.index, s.plug] as [number, number])]));
+              setEditing(blank(eq.map((i) => i.id), { name: `${CLASS_NAMES[classType]} 現在の装備`, subclass: currentSubclass(), armorMods }));
+            }}>現在の装備から作成</button>
           </div>
           {mine.length === 0 && <p class="muted">まだありません。</p>}
           <div class="list">
@@ -76,18 +95,20 @@ export function Loadouts({ profile, manifest, onChanged }: Props) {
                   <div class="row between">
                     <strong>{l.name}</strong>
                     <span class="row">
-                      <button class="primary-sm" onClick={() => equip(l.itemIds)}>装備</button>
+                      <button class="primary-sm" onClick={() => equip(l.itemIds, l)}>装備</button>
                       <button onClick={() => setEditing(l)}>編集</button>
                       <button class="ghost" onClick={() => upsert({ ...l, id: crypto.randomUUID(), name: `${l.name} のコピー` })}>複製</button>
                       <button class="ghost" onClick={() => confirm(`「${l.name}」を削除しますか?`) && persist(saved.filter((x) => x.id !== l.id))}>削除</button>
                     </span>
                   </div>
+                  {l.subclass && <SubclassSummary plan={{ hash: l.subclass.hash, plugs: Object.fromEntries(l.subclass.plugs) }} manifest={manifest} size={22} />}
                   <div class="loadout-row">
                     {weapons.map((w) => (w ? <Icon def={w.def} size={40} /> : <span class="icon blank" style={{ width: 40, height: 40 }} />))}
                     <span class="sep" />
                     {armor.map((a) => <Icon def={a.def} size={40} />)}
                   </div>
                   {armor.length > 0 && <StatLine stats={stats} mods={l.mods} />}
+                  {l.armorMods && <small class="muted">MOD設定あり({Object.keys(l.armorMods).length}部位)</small>}
                   {items.length < l.itemIds.length && <small class="error">見つからないアイテムが{l.itemIds.length - items.length}個あります</small>}
                   {l.note && <div class="tile-sub">{l.note}</div>}
                 </div>
@@ -101,13 +122,17 @@ export function Loadouts({ profile, manifest, onChanged }: Props) {
         <Optimizer key={classType} profile={profile} manifest={manifest} classType={classType}
           onSave={(r) => {
             const weapons = profile.items.filter((i) => i.owner === charId && i.equipped && WEAPON_BUCKETS.includes(i.slot)).map((i) => i.id);
-            setEditing(blank([...weapons, ...r.ids], { name: `${CLASS_NAMES[classType]} ロードアウト`, mods: r.mods }));
+            const armorItems = r.ids.map((id) => profile.items.find((i) => i.id === id)!).filter(Boolean);
+            setEditing(blank([...weapons, ...r.ids], { name: `${CLASS_NAMES[classType]} ロードアウト`, mods: r.mods, subclass: currentSubclass(), armorMods: planStatMods(manifest, armorItems, r.mods) }));
           }}
-          onEquip={(r) => equip(r.ids)} />
+          onEquip={(r) => {
+            const armorItems = r.ids.map((id) => profile.items.find((i) => i.id === id)!).filter(Boolean);
+            equip(r.ids, { armorMods: planStatMods(manifest, armorItems, r.mods) });
+          }} />
       )}
 
       {editing && (
-        <LoadoutEditor profile={profile} initial={editing} onClose={() => setEditing(null)}
+        <LoadoutEditor profile={profile} manifest={manifest} characterId={charId} initial={editing} onClose={() => setEditing(null)}
           onSave={(l) => { upsert(l); setEditing(null); setView('list'); }} />
       )}
     </section>
