@@ -148,3 +148,46 @@ for (const lang of LANGS) {
 }
 
 await writeFile(new URL('version.json', OUT), JSON.stringify({ version, builtAt: new Date().toISOString() }));
+
+// ---- おすすめビルド: 英語名をハッシュへ変換して public/manifest/builds.json に出す ----
+{
+  const enPaths = meta.jsonWorldComponentContentPaths.en;
+  const en = await getJson(ROOT + enPaths.DestinyInventoryItemDefinition);
+  const src = JSON.parse(await readFile(new URL('./builds.json', import.meta.url), 'utf8'));
+  const CLASS = { titan: 0, hunter: 1, warlock: 2 };
+  const SUBCLASS_NAME = {
+    titan: { prismatic: 'Prismatic Titan', solar: 'Sunbreaker', void: 'Sentinel', arc: 'Striker', stasis: 'Behemoth', strand: 'Berserker' },
+    hunter: { prismatic: 'Prismatic Hunter', solar: 'Gunslinger', void: 'Nightstalker', arc: 'Arcstrider', stasis: 'Revenant', strand: 'Threadrunner' },
+    warlock: { prismatic: 'Prismatic Warlock', solar: 'Dawnblade', void: 'Voidwalker', arc: 'Stormcaller', stasis: 'Shadebinder', strand: 'Broodweaver' },
+  };
+  const STAT = { weapons: 0, health: 1, class: 2, grenade: 3, super: 4, melee: 5 };
+  const all = Object.entries(en);
+  const find = (pred) => all.filter(([, d]) => !d.redacted && pred(d)).map(([h]) => Number(h));
+  const out = [];
+  for (const b of src.builds) {
+    const cls = CLASS[b.class];
+    const unresolved = [];
+    const subName = SUBCLASS_NAME[b.class]?.[b.subclass];
+    const sub = find((d) => d.itemType === 16 && d.classType === cls && d.displayProperties?.name === subName)[0];
+    if (!sub) unresolved.push(`subclass:${subName}`);
+    const plugs = [];
+    for (const n of b.plugs ?? []) {
+      const hits = find((d) => d.displayProperties?.name === n && /\.(supers|class_abilities|movement|melee|grenades|aspects|fragments)$/.test(d.plug?.plugCategoryIdentifier ?? '')
+        && (d.plug.plugCategoryIdentifier.includes(b.subclass) || d.plug.plugCategoryIdentifier.startsWith('shared.'))
+        && (d.plug.plugCategoryIdentifier.startsWith(b.class) || d.plug.plugCategoryIdentifier.startsWith('shared.')));
+      if (hits.length) plugs.push(...hits); else unresolved.push(n);
+    }
+    const exoticArmor = b.exoticArmor ? find((d) => d.itemType === 2 && d.inventory?.tierType === 6 && d.classType === cls && d.displayProperties?.name === b.exoticArmor) : [];
+    if (b.exoticArmor && !exoticArmor.length) unresolved.push(b.exoticArmor);
+    const exoticWeapon = b.exoticWeapon ? find((d) => d.itemType === 3 && d.displayProperties?.name === b.exoticWeapon && d.collectibleHash) : [];
+    if (b.exoticWeapon && !exoticWeapon.length) unresolved.push(b.exoticWeapon);
+    out.push({
+      id: b.id, title: b.title, classType: cls, note: b.note, source: b.source,
+      subclass: sub, plugs, exoticArmor, exoticWeapon,
+      priority: (b.stats ?? []).map((s) => STAT[s]).filter((x) => x !== undefined),
+      unresolved,
+    });
+    console.log('build', b.id, unresolved.length ? `unresolved: ${unresolved.join(', ')}` : 'ok');
+  }
+  await writeFile(new URL('builds.json', OUT), JSON.stringify({ format: 1, builds: out }));
+}

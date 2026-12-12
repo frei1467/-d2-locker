@@ -1,0 +1,91 @@
+{
+  "_comment": "おすすめビルドの元データ。名前は英語版の正式名称で書き、マニフェスト生成時にハッシュへ変換する。stats は優先順(weapons, health, class, grenade, super, melee)。",
+  "builds": [
+    {
+      "id": "titan-stoicism-consecration",
+      "title": "Stoicism コンセクレーション",
+      "class": "titan", "subclass": "prismatic",
+      "plugs": ["Thundercrash", "Consecration", "Knockout"],
+      "exoticArmor": "Stoicism",
+      "stats": ["melee", "class", "grenade", "super"],
+      "note": "エキゾクラスアイテム Stoicism(Spirit of Synthoceps + Spirit of Inmost Light)で近接とコンセクレーションを回す",
+      "source": { "label": "LFCarry PvE Builds (S tier)", "url": "https://lfcarry.com/guides/destiny-2-best-pve-builds" }
+    },
+    {
+      "id": "warlock-getaway-artist",
+      "title": "ゲッタウェイ・アーティスト タレット",
+      "class": "warlock", "subclass": "prismatic",
+      "plugs": ["Bleak Watcher", "Feed the Void"],
+      "exoticArmor": "Getaway Artist",
+      "stats": ["grenade", "class", "super", "melee"],
+      "note": "アークの魂とステイシスのタレットを常に出しつつ、むさぼりで回復",
+      "source": { "label": "LFCarry PvE Builds (S tier)", "url": "https://lfcarry.com/guides/destiny-2-best-pve-builds" }
+    },
+    {
+      "id": "hunter-nighthawk-still-hunt",
+      "title": "天空のナイトホーク + Still Hunt",
+      "class": "hunter", "subclass": "prismatic",
+      "plugs": ["Golden Gun: Marksman"],
+      "exoticArmor": "Celestial Nighthawk",
+      "exoticWeapon": "Still Hunt",
+      "stats": ["weapons", "super", "class", "grenade"],
+      "note": "ボスへの単発火力特化",
+      "source": { "label": "LFCarry PvE Builds (S tier)", "url": "https://lfcarry.com/guides/destiny-2-best-pve-builds" }
+    },
+    {
+      "id": "hunter-combination-blow",
+      "title": "コンビネーション・ブロー 近接ループ",
+      "class": "hunter", "subclass": "arc",
+      "plugs": ["Combination Blow", "Gambler's Dodge"],
+      "exoticArmor": "Liar's Handshake",
+      "stats": ["melee", "class", "grenade", "super"],
+      "note": "回避で近接を戻し続ける",
+      "source": { "label": "LFCarry PvE Builds (S tier)", "url": "https://lfcarry.com/guides/destiny-2-best-pve-builds" }
+    },
+    {
+      "id": "titan-hallowfire-heart",
+      "title": "Hallowfire Heart バリケード",
+      "class": "titan", "subclass": "solar",
+      "plugs": ["Rally Barricade"],
+      "exoticArmor": "Hallowfire Heart",
+      "stats": ["class", "super", "grenade", "melee"],
+      "source": { "label": "LFCarry PvE Builds (A tier)", "url": "https://lfcarry.com/guides/destiny-2-best-pve-builds" }
+    },
+    {
+      "id": "warlock-void-soul-siphon",
+      "title": "ボイドウォーカー 近接吸収",
+      "class": "warlock", "subclass": "void",
+      "plugs": ["Child of the Old Gods"],
+      "exoticArmor": "Nezarec's Sin",
+      "stats": ["melee", "super", "grenade", "class"],
+      "source": { "label": "LFCarry PvE Builds (A tier)", "url": "https://lfcarry.com/guides/destiny-2-best-pve-builds" }
+    },
+    {
+      "id": "warlock-stormtrance",
+      "title": "ストームトランス",
+      "class": "warlock", "subclass": "arc",
+      "plugs": ["Stormtrance", "Ionic Sentry"],
+      "exoticArmor": "Stormdancer's Brace",
+      "stats": ["super", "grenade", "class", "melee"],
+      "source": { "label": "LFCarry PvE Builds (A tier)", "url": "https://lfcarry.com/guides/destiny-2-best-pve-builds" }
+    },
+    {
+      "id": "hunter-young-ahamkara",
+      "title": "Young Ahamkara's Spine ガンスリンガー",
+      "class": "hunter", "subclass": "solar",
+      "plugs": ["Acrobat's Dodge"],
+      "exoticArmor": "Young Ahamkara's Spine",
+      "stats": ["grenade", "class", "weapons", "super"],
+      "source": { "label": "LFCarry PvE Builds (A tier)", "url": "https://lfcarry.com/guides/destiny-2-best-pve-builds" }
+    },
+    {
+      "id": "titan-shatter-behemoth",
+      "title": "シャッター・ベヒーモス",
+      "class": "titan", "subclass": "stasis",
+      "plugs": ["Howl of the Storm", "Tectonic Harvest"],
+      "exoticArmor": "Icefall Mantle",
+      "stats": ["melee", "class", "grenade", "super"],
+      "source": { "label": "LFCarry PvE Builds (A tier)", "url": "https://lfcarry.com/guides/destiny-2-best-pve-builds" }
+    }
+  ]
+}
