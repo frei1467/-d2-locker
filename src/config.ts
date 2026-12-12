@@ -54,4 +54,9 @@ export const SUBCLASS_GROUPS: [string, string][] = [
   ['supers', 'スーパー'], ['class_abilities', 'クラスアビリティ'], ['movement', 'ジャンプ'],
   ['melee', '近接'], ['grenades', 'グレネード'], ['aspects', 'アスペクト'], ['fragments', 'フラグメント'],
 ];
-export const subclassGroup = (pc?: string) => SUBCLASS_GROUPS.findIndex(([k]) => pc?.endsWith('.' + k));
+const GROUP_ALIAS: Record<string, string> = { totems: 'aspects', trinkets: 'fragments' }; // ステイシスだけ別名
+export const subclassGroup = (pc?: string) => {
+  const last = pc?.split('.').pop() ?? '';
+  const key = GROUP_ALIAS[last] ?? last;
+  return SUBCLASS_GROUPS.findIndex(([k]) => k === key);
+};

@@ -102,7 +102,7 @@ for (const lang of LANGS) {
       o.pc = pc;
       const ec = d.plug?.energyCost?.energyCost;
       if (ec) o.ec = ec;
-      if (d.displayProperties.description && (/^enhancements\./.test(pc) || /\.(supers|class_abilities|movement|melee|grenades|aspects|fragments)$/.test(pc))) {
+      if (d.displayProperties.description && (/^enhancements\./.test(pc) || /\.(supers|class_abilities|movement|melee|grenades|aspects|fragments|totems|trinkets)$/.test(pc))) {
         o.d = d.displayProperties.description;
       }
       const st = (d.investmentStats || []).filter((s) => !s.isConditionallyActive && s.value).map((s) => [s.statTypeHash, s.value]);
@@ -132,7 +132,7 @@ for (const lang of LANGS) {
     if (t.displayProperties?.name) outDamage[hash] = { n: t.displayProperties.name, i: t.displayProperties.icon ?? '' };
   }
 
-  await writeFile(new URL(`${lang}.json`, OUT), JSON.stringify({ format: 4, version, lang, items: outItems, sets: outSets, damage: outDamage }));
+  await writeFile(new URL(`${lang}.json`, OUT), JSON.stringify({ format: 5, version, lang, items: outItems, sets: outSets, damage: outDamage }));
   const armorOut = Object.values(outItems).filter((o) => o.y === 2);
   console.log(lang, Object.keys(outItems).length, 'items', Object.keys(outSets).length, 'sets',
     'armor', armorOut.length, 'armorWithSet', armorOut.filter((o) => o.set).length,
@@ -196,17 +196,7 @@ await writeFile(new URL('version.json', OUT), JSON.stringify({ version, builtAt:
       unresolved,
     });
     console.log('build', b.id, unresolved.length ? `unresolved: ${unresolved.join(', ')}` : 'ok');
-    for (const n of unresolved) {
-      const pcs = find((d) => d.displayProperties?.name === n).map((h) => `${h}:${en[h].itemType}:${en[h].plug?.plugCategoryIdentifier}`);
-      console.log('  candidates', n, pcs.slice(0, 6).join(' | '));
-    }
-    if (sub && b.subclass === 'stasis') {
-      (en[sub].sockets?.socketEntries ?? []).forEach((e, i) => {
-        const ps = e.reusablePlugSetHash ?? e.randomizedPlugSetHash;
-        const first = (ps ? plugSets[ps]?.reusablePlugItems ?? [] : [])[0]?.plugItemHash ?? e.singleInitialItemHash;
-        console.log('  socket', i, en[first]?.displayProperties?.name, en[first]?.plug?.plugCategoryIdentifier);
-      });
-    }
+    for (const n of unresolved) console.log('  candidates', n, find((d) => d.displayProperties?.name === n).slice(0, 4).join(' | '));
   }
   await writeFile(new URL('builds.json', OUT), JSON.stringify({ format: 1, builds: out }));
 }
