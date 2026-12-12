@@ -8,12 +8,14 @@ import { ExoticPicker } from './ExoticPicker';
 import { SetPicker } from './SetPicker';
 
 // ステータス番号: 0 武器, 1 体力, 2 クラス, 3 グレネード, 4 スーパー, 5 近接
-interface Preset { key: string; name: string; desc: string; focus: number[]; priority: number[] }
+/** focus: 100以上を目指す / boost: 100を超えても評価する */
+interface Preset { key: string; name: string; desc: string; focus: number[]; boost?: number[]; priority: number[] }
 const PRESETS: Preset[] = [
   { key: 'grenade', name: 'グレネード型', desc: 'グレネードを最優先、次にクラス', focus: [3], priority: [3, 2, 4, 5, 0, 1] },
   { key: 'melee', name: '近接型', desc: '近接を最優先、次にクラス', focus: [5], priority: [5, 2, 3, 4, 0, 1] },
   { key: 'super', name: 'スーパー型', desc: 'スーパーを最優先、次にグレネード', focus: [4], priority: [4, 3, 2, 5, 0, 1] },
   { key: 'weapon', name: '武器型', desc: '武器ステータス最優先(武器の性能を伸ばす)', focus: [0], priority: [0, 2, 3, 4, 5, 1] },
+  { key: 'dps', name: 'DPS型', desc: '武器を最優先、次にスーパー、グレネード', focus: [0], boost: [4, 3], priority: [0, 4, 3, 2, 5, 1] },
   { key: 'balance', name: 'バランス型', desc: '体力以外の5ステータスを満遍なく(各100まで)', focus: [], priority: [2, 3, 4, 5, 0, 1] },
 ];
 
@@ -21,7 +23,7 @@ const rulesFor = (p: Preset, strict: boolean): StatRule[] =>
   [0, 1, 2, 3, 4, 5].map((i) => {
     const focus = p.focus.includes(i);
     // 体力(1)はどの型でも優先しないので評価から外す
-    return { min: strict && focus ? 100 : 0, max: focus ? 200 : 100, ignored: i === 1 };
+    return { min: strict && focus ? 100 : 0, max: focus || p.boost?.includes(i) ? 200 : 100, ignored: i === 1 };
   });
 
 interface Built { preset: Preset; results: OptResult[]; relaxed: boolean }
