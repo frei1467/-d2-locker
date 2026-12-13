@@ -37,6 +37,16 @@ export function Weapons({ profile, manifest }: { profile: Profile; manifest: Man
     return m;
   }, [weapons, manifest]);
   const wishHit = useMemo(() => new Set(weapons.filter((it) => wishList.some((w) => matchesWish(it, w, manifest))).map((i) => i.id)), [weapons, manifest, wishList]);
+  // 重複: レジェンダリーは同名が2つ以上(パークは問わない)、エキゾは同名かつパーク・フレームが同じものが2つ以上
+  const dupKey = (it: Item) => it.def.t === TIER_EXOTIC
+    ? [it.def.n, it.frame ? manifest.items[it.frame]?.n : '', ...it.perkColumns!.flat().map((h) => manifest.items[h]?.n).sort()].join('|')
+    : it.def.n;
+  const dupCount = useMemo(() => {
+    const c = new Map<string, number>();
+    for (const w of weapons) c.set(dupKey(w), (c.get(dupKey(w)) ?? 0) + 1);
+    return c;
+  }, [weapons, manifest]);
+  const isDup = (it: Item) => (dupCount.get(dupKey(it)) ?? 0) > 1;
   const elements = DAMAGE_ORDER.filter((d) => manifest.damage?.[d]);
 
   const tokens = norm(text).split(/\s+/).filter(Boolean);
@@ -52,6 +62,8 @@ export function Weapons({ profile, manifest }: { profile: Profile; manifest: Man
       if (breaker && it.breaker !== breaker) return false;
       if (flag === 'exotic' && it.def.t !== TIER_EXOTIC) return false;
       if (flag === 'wish' && !wishHit.has(it.id)) return false;
+      if (flag === 'dup' && !isDup(it)) return false;
+      if (flag === 'dupExotic' && !(it.def.t === TIER_EXOTIC && isDup(it))) return false;
       if (flag === 'junk' && tagMap[it.id] !== 'junk') return false;
       if (flag === 'locked' && !it.locked) return false;
       if (flag === 'unlocked' && it.locked) return false;
@@ -121,6 +133,8 @@ export function Weapons({ profile, manifest }: { profile: Profile; manifest: Man
             <option value="">絞り込みなし</option>
             <option value="exotic">エキゾのみ</option>
             <option value="wish">ウィッシュ一致</option>
+            <option value="dup">重複(エキゾはパーク一致のみ)</option>
+            <option value="dupExotic">エキゾのパーク重複</option>
             <option value="junk">分解マーク</option>
             <option value="locked">ロック中</option>
             <option value="unlocked">未ロック</option>
@@ -157,7 +171,7 @@ export function Weapons({ profile, manifest }: { profile: Profile; manifest: Man
                       <ItemTile item={it} onClick={() => setOpenItem(openItem === it.id ? null : it.id)} extra={
                         <div class="tile-sub">
                           <DmgBreaker m={manifest} dmg={it.damageType} breaker={it.breaker} />{frameName(it)} · {ownerLabel(it, profile.characters)}{it.equipped ? '(装備中)' : ''}
-                          {wishHit.has(it.id) ? <span class="badge">★ウィッシュ</span> : null}
+                          {wishHit.has(it.id) ? <span class="badge">★ウィッシュ</span> : null}{isDup(it) ? <span class="badge">重複×{dupCount.get(dupKey(it))}</span> : null}
                           {tagMap[it.id] === 'keep' ? <span class="badge">残す</span> : null}
                         </div>} />
                       {openItem === it.id && (
