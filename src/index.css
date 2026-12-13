@@ -101,3 +101,4 @@ a { color: var(--accent); }
 .card.cand { border-color: #8a6a2a; }
 .armor-key { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .85rem; margin: 4px 0; }
 .tag-arch { background: #1d3550; border-radius: 6px; padding: 0 6px; font-weight: 600; }
+.arch-stats { font-weight: 400; margin-left: 4px; color: var(--text); opacity: .8; }

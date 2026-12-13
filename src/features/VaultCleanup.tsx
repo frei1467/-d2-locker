@@ -19,7 +19,7 @@ function armorKey(a: Item, m: Manifest) {
   const order = a.statOrder?.length ? a.statOrder : patternOf(a.stats!);
   const arch = a.archetype ? m.items[a.archetype]?.n ?? '' : `(配分)${order.slice(0, 2).map((i) => STATS[i]?.name).join('/')}`;
   const third = order[2];
-  return { arch, third, tuning: a.tuning };
+  return { arch, third, tuning: a.tuning, primary: order[0], secondary: order[1] };
 }
 const statName = (i?: number) => (i === undefined || i < 0 ? '—' : STATS[i]?.name ?? '—');
 
@@ -116,7 +116,15 @@ export function VaultCleanup({ profile, manifest }: { profile: Profile; manifest
         || b.gearTier - a.gearTier || total(b) - total(a);
     }).map((i) => ({ item: i, key: keyOf.get(i.id)!, group: setName(i).replace(/^[￿￾]/, '') }));
   }, [profile, manifest, cls, vaultOnly, hideLocked, candOnly, tagMap, armorCands, archF, thirdF, tuneF, slotF]);
-  const archetypes = useMemo(() => [...new Set(profile.items.filter((i) => i.stats && i.def.c === cls && !isExoticClass(i)).map((i) => armorKey(i, manifest).arch))].filter((a) => a && !a.startsWith('(')).sort((a, b) => a.localeCompare(b, 'ja')), [profile, manifest, cls]);
+  const archetypes = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const i of profile.items) {
+      if (!i.stats || i.def.c !== cls || isExoticClass(i)) continue;
+      const k = armorKey(i, manifest);
+      if (k.arch && !k.arch.startsWith('(') && !m.has(k.arch)) m.set(k.arch, `${statName(k.primary)}・${statName(k.secondary)}`);
+    }
+    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], 'ja'));
+  }, [profile, manifest, cls]);
 
   const exoticClass = useMemo(() => profile.items.filter((i) => isExoticClass(i) && i.def.c === cls && visible(i))
     .sort((a, b) => (a.exoticPerks ?? []).map((h) => manifest.items[h]?.n).join().localeCompare((b.exoticPerks ?? []).map((h) => manifest.items[h]?.n).join(), 'ja')),
@@ -185,7 +193,7 @@ export function VaultCleanup({ profile, manifest }: { profile: Profile; manifest
         {kind === 'armor' && (
           <div class="row">
             <select value={archF} onChange={(e) => setArchF(e.currentTarget.value)}>
-              <option value="">全アーキタイプ</option>{archetypes.map((a) => <option>{a}</option>)}
+              <option value="">全アーキタイプ</option>{archetypes.map(([a, st]) => <option value={a}>{a}({st})</option>)}
             </select>
             <select value={thirdF} onChange={(e) => setThirdF(Number(e.currentTarget.value))}>
               <option value={-1}>第3: すべて</option>{STATS.map((st, i) => <option value={i}>第3: {st.name}</option>)}
@@ -217,7 +225,7 @@ export function VaultCleanup({ profile, manifest }: { profile: Profile; manifest
                 <div class={['card', cand ? 'cand' : '', tagMap[it.id] === 'junk' ? 'junk' : ''].join(' ')}>
                   <ItemTile item={it} extra={<div class="tile-sub">{ownerLabel(it, profile.characters)}{it.equipped ? '(装備中)' : ''}{tagMap[it.id] === 'keep' ? <span class="badge">残す</span> : null}{used.has(it.id) ? <span class="badge">ロードアウト使用中</span> : null}</div>} />
                   <div class="armor-key">
-                    <span class="tag-arch">{key.arch || '—'}</span>
+                    <span class="tag-arch">{key.arch || '—'}<small class="arch-stats">({statName(key.primary)}・{statName(key.secondary)})</small></span>
                     <span>第3: <strong>{statName(key.third)}</strong></span>
                     <span>チューニング: <strong>{statName(key.tuning)}</strong></span>
                     <span class="muted">合計 {total(it)}</span>
