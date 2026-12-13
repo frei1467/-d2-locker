@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'preact/hooks';
 import { ARMOR_BUCKETS, BUCKETS, CLASS_NAMES, SLOT_NAMES, STATS, TIER_EXOTIC } from '../config';
-import { setLock } from '../api/actions';
+import { moveItem, setLock } from '../api/actions';
 import { loadouts, tags as tagStore, type Tag } from '../store';
 import type { Item, Manifest, Profile } from '../types';
 import { Icon, ItemTile, ownerLabel } from '../ui';
@@ -138,12 +138,29 @@ export function VaultCleanup({ profile, manifest }: { profile: Profile; manifest
     try { await setLock(profile, it, !it.locked); force((x) => x + 1); } catch (e: any) { alert(e.message); }
     setBusy('');
   };
+  const [moveMsg, setMoveMsg] = useState<{ id: string; msg: string } | null>(null);
+  const move = async (it: Item, to: string) => {
+    setBusy(it.id); setMoveMsg({ id: it.id, msg: '移動中…' });
+    try { await moveItem(profile, it, to, (msg) => setMoveMsg({ id: it.id, msg })); setMoveMsg(null); }
+    catch (e: any) { setMoveMsg({ id: it.id, msg: e.message }); }
+    setBusy(''); force((x) => x + 1);
+  };
   const actions = (it: Item) => (
+    <>
+    <div class="row">
+      <span class="muted">移動:</span>
+      {it.owner !== 'vault' && <button disabled={busy === it.id} onClick={() => move(it, 'vault')}>保管庫</button>}
+      {profile.characters.filter((c) => c.id !== it.owner).map((c) => (
+        <button disabled={busy === it.id} onClick={() => move(it, c.id)}>{CLASS_NAMES[c.classType]}</button>
+      ))}
+    </div>
+    {moveMsg?.id === it.id && <p class="status">{moveMsg.msg}</p>}
     <div class="row">
       <button onClick={() => tag(it.id, tagMap[it.id] === 'junk' ? null : 'junk')}>{tagMap[it.id] === 'junk' ? '分解マーク解除' : '分解マーク'}</button>
       <button onClick={() => tag(it.id, tagMap[it.id] === 'keep' ? null : 'keep')}>{tagMap[it.id] === 'keep' ? '「残す」解除' : '残す'}</button>
       <button class="ghost" disabled={busy === it.id} onClick={() => toggleLock(it)}>{it.locked ? 'ロック解除' : 'ロック'}</button>
     </div>
+    </>
   );
 
   let lastGroup = '';
