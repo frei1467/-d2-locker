@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'preact/hooks';
-import { ARMOR_BUCKETS, BUCKETS, CLASS_NAMES, SLOT_NAMES, STATS, TIER_EXOTIC } from '../config';
+import { ARMOR_BUCKETS, BUCKETS, CLASS_NAMES, SLOT_NAMES, STATS, TIER_EXOTIC, WEAPON_BUCKETS } from '../config';
 import { moveItem, setLock } from '../api/actions';
 import { loadouts, tags as tagStore, type Tag } from '../store';
 import type { Item, Manifest, Profile } from '../types';
@@ -13,6 +13,8 @@ const perkNameSet = (w: Item, m: Manifest) => new Set(w.perkColumns!.flat().map(
 const patternOf = (stats: number[]) => stats.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, 3).map(([, i]) => i);
 export const rank = (i: Item) => (i.locked ? 1e6 : 0) + (i.equipped ? 1e5 : 0) + i.gearTier * 1e4 + i.power;
 export const total = (i: Item) => i.stats!.reduce((x, y) => x + y, 0);
+/** エルゴ・スム(ランダムロールのエキゾ剣)は別枠で扱う */
+export const isErgo = (i: Item) => /エルゴ|Ergo Sum/i.test(i.def.n);
 export const isExoticClass = (i: Item) => i.def.t === TIER_EXOTIC && i.slot === BUCKETS.classItem;
 
 /** 防具の3要素: アーキタイプ、第3ステータス、チューニング */
@@ -82,7 +84,7 @@ export function armorCandidates(p: Profile, m: Manifest): Map<string, Candidate>
 }
 
 export function VaultCleanup({ profile, manifest }: { profile: Profile; manifest: Manifest }) {
-  const [kind, setKind] = useState<'weapons' | 'armor' | 'exoticClass' | 'auto'>('armor');
+  const [kind, setKind] = useState<'weapons' | 'ergo' | 'armor' | 'exoticClass' | 'auto'>('armor');
   const [vaultOnly, setVaultOnly] = useState(false);
   const [hideLocked, setHideLocked] = useState(false);
   const [candOnly, setCandOnly] = useState(false);
@@ -154,7 +156,32 @@ export function VaultCleanup({ profile, manifest }: { profile: Profile; manifest
     return c;
   }, [profile, manifest]);
 
-  const weaponList = weaponCands.filter((c) => visible(c.item) && !used.has(c.item.id) && tagMap[c.item.id] !== 'keep');
+  // 同名の武器が2つ以上あるものは、パークに関係なくすべて表示(エルゴ・スムは別タブ)
+  const candReason = useMemo(() => new Map(weaponCands.map((c) => [c.item.id, c.reason])), [weaponCands]);
+  const weaponGroups = useMemo(() => {
+    const byName = new Map<string, Item[]>();
+    for (const w of profile.items) if (w.perkColumns && !isErgo(w)) byName.set(w.def.n, [...(byName.get(w.def.n) ?? []), w]);
+    return [...byName.entries()].filter(([, g]) => g.length > 1)
+      .map(([name, g]) => ({ name, items: g.filter(visible).sort((a, b) => b.gearTier - a.gearTier || b.power - a.power), count: g.length }))
+      .filter((g) => g.items.length)
+      .sort((a, b) => WEAPON_BUCKETS.indexOf(a.items[0].slot) - WEAPON_BUCKETS.indexOf(b.items[0].slot)
+        || (a.items[0].def.tn ?? '').localeCompare(b.items[0].def.tn ?? '', 'ja') || a.name.localeCompare(b.name, 'ja'));
+  }, [profile, vaultOnly, hideLocked]);
+  const ergo = useMemo(() => profile.items.filter((w) => w.perkColumns && isErgo(w) && visible(w)), [profile, vaultOnly, hideLocked]);
+  const ergoKey = (w: Item) => [w.frame ? manifest.items[w.frame]?.n : '', ...w.perkColumns!.flat().map((h) => manifest.items[h]?.n).sort()].join('|');
+  const ergoCount = useMemo(() => {
+    const c = new Map<string, number>();
+    for (const w of profile.items) if (w.perkColumns && isErgo(w)) c.set(ergoKey(w), (c.get(ergoKey(w)) ?? 0) + 1);
+    return c;
+  }, [profile, manifest]);
+  const perkCols = (w: Item) => (
+    <div class="perk-cols">
+      {w.frame && <div class="perk-col"><span class="perk"><Icon def={manifest.items[w.frame]} size={22} /> {manifest.items[w.frame]?.n}</span></div>}
+      {w.perkColumns!.map((col) => (
+        <div class="perk-col">{col.map((h) => <span class="perk" title={manifest.items[h]?.d}><Icon def={manifest.items[h]} size={22} /> {manifest.items[h]?.n}</span>)}</div>
+      ))}
+    </div>
+  );
 
   const tag = (id: string, t: Tag | null) => { tagStore.set(id, t); setTagMap(tagStore.all()); };
   const toggleLock = async (it: Item) => {
@@ -194,12 +221,13 @@ export function VaultCleanup({ profile, manifest }: { profile: Profile; manifest
         <div class="row">
           <button class={kind === 'armor' ? 'on' : ''} onClick={() => setKind('armor')}>防具</button>
           <button class={kind === 'exoticClass' ? 'on' : ''} onClick={() => setKind('exoticClass')}>エキゾクラスアイテム</button>
-          <button class={kind === 'weapons' ? 'on' : ''} onClick={() => setKind('weapons')}>武器(重複)</button>
+          <button class={kind === 'weapons' ? 'on' : ''} onClick={() => setKind('weapons')}>武器(同名)</button>
+          <button class={kind === 'ergo' ? 'on' : ''} onClick={() => setKind('ergo')}>エルゴ・スム</button>
           <button class={kind === 'auto' ? 'on' : ''} onClick={() => setKind('auto')}>目標数まで自動抽出</button>
         </div>
         {kind !== 'auto' && (
         <div class="row">
-          {kind !== 'weapons' && (
+          {(kind === 'armor' || kind === 'exoticClass') && (
             <div class="char-tabs">{CLASS_NAMES.map((n, i) => <button class={cls === i ? 'on' : ''} onClick={() => setCls(i)}>{n}</button>)}</div>
           )}
           <label class="check"><input type="checkbox" checked={vaultOnly} onChange={(e) => setVaultOnly(e.currentTarget.checked)} /> 保管庫のみ</label>
@@ -318,15 +346,43 @@ export function VaultCleanup({ profile, manifest }: { profile: Profile; manifest
       )}
 
       {kind === 'weapons' && (
-        <div class="list">
-          <p class="muted">{weaponList.length}件(ロードアウトで使用中・「残す」は除外)</p>
-          {weaponList.map((c) => (
-            <div class={tagMap[c.item.id] === 'junk' ? 'card junk' : 'card'}>
-              <ItemTile item={c.item} extra={<div class="tile-sub">{ownerLabel(c.item, profile.characters)} · {SLOT_NAMES[c.item.slot]}</div>} />
-              <small class="muted">{c.reason}</small>
-              {actions(c.item)}
+        <div>
+          <p class="muted">同名の武器が2つ以上あるものを、パークに関係なくすべて表示します({weaponGroups.length}種)。茶色の枠は、パークが他の個体に含まれている分解候補です。</p>
+          {weaponGroups.map((g) => (
+            <div class="group">
+              <h2>{g.name} <small class="muted">×{g.count} · {g.items[0].def.tn}</small></h2>
+              <div class="list">
+                {g.items.map((w) => {
+                  const reason = candReason.get(w.id);
+                  return (
+                    <div class={['card', reason ? 'cand' : '', tagMap[w.id] === 'junk' ? 'junk' : ''].join(' ')}>
+                      <ItemTile item={w} extra={<div class="tile-sub">{ownerLabel(w, profile.characters)}{w.equipped ? '(装備中)' : ''}{tagMap[w.id] === 'keep' ? <span class="badge">残す</span> : null}{used.has(w.id) ? <span class="badge">ロードアウト使用中</span> : null}</div>} />
+                      {perkCols(w)}
+                      {reason && <small class="warn">分解候補: {reason}</small>}
+                      {actions(w)}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {kind === 'ergo' && (
+        <div class="list">
+          <p class="muted">フレームとパークの組み合わせが同じものが2つ以上あると「重複」と表示します。</p>
+          {ergo.length === 0 && <p class="muted">エルゴ・スムを持っていません。</p>}
+          {ergo.sort((a, b) => ergoKey(a).localeCompare(ergoKey(b), 'ja')).map((w) => {
+            const n = ergoCount.get(ergoKey(w)) ?? 0;
+            return (
+              <div class={['card', n > 1 ? 'cand' : '', tagMap[w.id] === 'junk' ? 'junk' : ''].join(' ')}>
+                <ItemTile item={w} extra={<div class="tile-sub">{ownerLabel(w, profile.characters)}{w.equipped ? '(装備中)' : ''}{n > 1 ? <span class="badge">重複 ×{n}</span> : null}</div>} />
+                {perkCols(w)}
+                {actions(w)}
+              </div>
+            );
+          })}
         </div>
       )}
     </section>
