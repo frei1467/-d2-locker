@@ -4,26 +4,27 @@ import { moveItem, setLock } from '../api/actions';
 import { loadouts, tags as tagStore, type Tag } from '../store';
 import type { Item, Manifest, Profile } from '../types';
 import { Icon, ItemTile, ownerLabel } from '../ui';
+import { AutoCleanup } from './AutoCleanup';
 
 interface Candidate { item: Item; reason: string; better: Item }
 
 const perkNameSet = (w: Item, m: Manifest) => new Set(w.perkColumns!.flat().map((h) => m.items[h]?.n).filter(Boolean));
 /** 旧防具などでプラグがない場合の配分: 値の大きい順に上位3つ */
 const patternOf = (stats: number[]) => stats.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, 3).map(([, i]) => i);
-const rank = (i: Item) => (i.locked ? 1e6 : 0) + (i.equipped ? 1e5 : 0) + i.gearTier * 1e4 + i.power;
-const total = (i: Item) => i.stats!.reduce((x, y) => x + y, 0);
-const isExoticClass = (i: Item) => i.def.t === TIER_EXOTIC && i.slot === BUCKETS.classItem;
+export const rank = (i: Item) => (i.locked ? 1e6 : 0) + (i.equipped ? 1e5 : 0) + i.gearTier * 1e4 + i.power;
+export const total = (i: Item) => i.stats!.reduce((x, y) => x + y, 0);
+export const isExoticClass = (i: Item) => i.def.t === TIER_EXOTIC && i.slot === BUCKETS.classItem;
 
 /** 防具の3要素: アーキタイプ、第3ステータス、チューニング */
-function armorKey(a: Item, m: Manifest) {
+export function armorKey(a: Item, m: Manifest) {
   const order = a.statOrder?.length ? a.statOrder : patternOf(a.stats!);
   const arch = a.archetype ? m.items[a.archetype]?.n ?? '' : `(配分)${order.slice(0, 2).map((i) => STATS[i]?.name).join('/')}`;
   const third = order[2];
   return { arch, third, tuning: a.tuning, primary: order[0], secondary: order[1] };
 }
-const statName = (i?: number) => (i === undefined || i < 0 ? '—' : STATS[i]?.name ?? '—');
+export const statName = (i?: number) => (i === undefined || i < 0 ? '—' : STATS[i]?.name ?? '—');
 
-function weaponCandidates(p: Profile, m: Manifest): Candidate[] {
+export function weaponCandidates(p: Profile, m: Manifest): Candidate[] {
   const out: Candidate[] = [];
   const byHash = new Map<number, Item[]>();
   for (const w of p.items) if (w.perkColumns) byHash.set(w.hash, [...(byHash.get(w.hash) ?? []), w]);
@@ -45,7 +46,7 @@ function weaponCandidates(p: Profile, m: Manifest): Candidate[] {
 }
 
 /** 防具: クラス・部位・セット(エキゾは同じエキゾ)・アーキタイプ・第3・チューニングが同じものの中で一番良い1つを残す */
-function armorCandidates(p: Profile, m: Manifest): Map<string, Candidate> {
+export function armorCandidates(p: Profile, m: Manifest): Map<string, Candidate> {
   const out = new Map<string, Candidate>();
   const groups = new Map<string, Item[]>();
   for (const a of p.items) {
@@ -81,7 +82,7 @@ function armorCandidates(p: Profile, m: Manifest): Map<string, Candidate> {
 }
 
 export function VaultCleanup({ profile, manifest }: { profile: Profile; manifest: Manifest }) {
-  const [kind, setKind] = useState<'weapons' | 'armor' | 'exoticClass'>('armor');
+  const [kind, setKind] = useState<'weapons' | 'armor' | 'exoticClass' | 'auto'>('armor');
   const [vaultOnly, setVaultOnly] = useState(false);
   const [hideLocked, setHideLocked] = useState(false);
   const [candOnly, setCandOnly] = useState(false);
@@ -194,7 +195,9 @@ export function VaultCleanup({ profile, manifest }: { profile: Profile; manifest
           <button class={kind === 'armor' ? 'on' : ''} onClick={() => setKind('armor')}>防具</button>
           <button class={kind === 'exoticClass' ? 'on' : ''} onClick={() => setKind('exoticClass')}>エキゾクラスアイテム</button>
           <button class={kind === 'weapons' ? 'on' : ''} onClick={() => setKind('weapons')}>武器(重複)</button>
+          <button class={kind === 'auto' ? 'on' : ''} onClick={() => setKind('auto')}>目標数まで自動抽出</button>
         </div>
+        {kind !== 'auto' && (
         <div class="row">
           {kind !== 'weapons' && (
             <div class="char-tabs">{CLASS_NAMES.map((n, i) => <button class={cls === i ? 'on' : ''} onClick={() => setCls(i)}>{n}</button>)}</div>
@@ -203,6 +206,7 @@ export function VaultCleanup({ profile, manifest }: { profile: Profile; manifest
           <label class="check"><input type="checkbox" checked={hideLocked} onChange={(e) => setHideLocked(e.currentTarget.checked)} /> ロック中を隠す</label>
           {kind === 'armor' && <label class="check"><input type="checkbox" checked={candOnly} onChange={(e) => setCandOnly(e.currentTarget.checked)} /> 分解候補のみ</label>}
         </div>
+        )}
         {kind === 'armor' && (
           <div class="row">
             <select value={archF} onChange={(e) => setArchF(e.currentTarget.value)}>
@@ -280,6 +284,8 @@ export function VaultCleanup({ profile, manifest }: { profile: Profile; manifest
           })}
         </div>
       )}
+
+      {kind === 'auto' && <AutoCleanup profile={profile} manifest={manifest} onTagged={() => setTagMap(tagStore.all())} />}
 
       {kind === 'exoticClass' && (
         <div class="list">
