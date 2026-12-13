@@ -126,6 +126,21 @@ export function VaultCleanup({ profile, manifest }: { profile: Profile; manifest
     return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], 'ja'));
   }, [profile, manifest, cls]);
 
+  // セット → 部位 の2段のまとまり(開閉式)
+  const armorGroups = useMemo(() => {
+    const out: { name: string; slots: { slot: number; rows: typeof armorList }[] }[] = [];
+    for (const r of armorList) {
+      let g = out[out.length - 1];
+      if (!g || g.name !== r.group) { g = { name: r.group, slots: [] }; out.push(g); }
+      let sl = g.slots[g.slots.length - 1];
+      if (!sl || sl.slot !== r.item.slot) { sl = { slot: r.item.slot, rows: [] }; g.slots.push(sl); }
+      sl.rows.push(r);
+    }
+    return out;
+  }, [armorList]);
+  const [openKeys, setOpenKeys] = useState<Set<string>>(new Set());
+  const toggleKey = (k: string) => { const s = new Set(openKeys); s.has(k) ? s.delete(k) : s.add(k); setOpenKeys(s); };
+
   const exoticClass = useMemo(() => profile.items.filter((i) => isExoticClass(i) && i.def.c === cls && visible(i))
     .sort((a, b) => (a.exoticPerks ?? []).map((h) => manifest.items[h]?.n).join().localeCompare((b.exoticPerks ?? []).map((h) => manifest.items[h]?.n).join(), 'ja')),
   [profile, manifest, cls, vaultOnly, hideLocked]);
@@ -171,8 +186,6 @@ export function VaultCleanup({ profile, manifest }: { profile: Profile; manifest
     </>
   );
 
-  let lastGroup = '';
-  let lastSlot = 0;
   return (
     <section>
       <div class="panel">
@@ -212,28 +225,57 @@ export function VaultCleanup({ profile, manifest }: { profile: Profile; manifest
       </div>
 
       {kind === 'armor' && (
-        <div class="list">
+        <div>
           {armorList.length === 0 && <p class="muted">該当する防具がありません。</p>}
-          {armorList.map(({ item: it, key, group }) => {
-            const head = group !== lastGroup ? <h2>{group}</h2> : null;
-            const slotHead = head || it.slot !== lastSlot ? <div class="slot-head">{SLOT_NAMES[it.slot]}</div> : null;
-            lastGroup = group; lastSlot = it.slot;
-            const cand = isCand(it) ? armorCands.get(it.id) : undefined;
+          {armorList.length > 0 && (
+            <div class="row">
+              <button class="ghost" onClick={() => setOpenKeys(new Set(armorGroups.flatMap((g) => [g.name, ...g.slots.map((s) => `${g.name}|${s.slot}`)])))}>すべて開く</button>
+              <button class="ghost" onClick={() => setOpenKeys(new Set())}>すべて閉じる</button>
+            </div>
+          )}
+          {armorGroups.map((g) => {
+            const gOpen = openKeys.has(g.name);
+            const gCand = g.slots.reduce((n, s) => n + s.rows.filter((r) => isCand(r.item)).length, 0);
             return (
-              <>
-                {head}{slotHead}
-                <div class={['card', cand ? 'cand' : '', tagMap[it.id] === 'junk' ? 'junk' : ''].join(' ')}>
-                  <ItemTile item={it} extra={<div class="tile-sub">{ownerLabel(it, profile.characters)}{it.equipped ? '(装備中)' : ''}{tagMap[it.id] === 'keep' ? <span class="badge">残す</span> : null}{used.has(it.id) ? <span class="badge">ロードアウト使用中</span> : null}</div>} />
-                  <div class="armor-key">
-                    <span class="tag-arch">{key.arch || '—'}<small class="arch-stats">({statName(key.primary)}・{statName(key.secondary)})</small></span>
-                    <span>第3: <strong>{statName(key.third)}</strong></span>
-                    <span>チューニング: <strong>{statName(key.tuning)}</strong></span>
-                    <span class="muted">合計 {total(it)}</span>
-                  </div>
-                  {cand && <small class="warn">分解候補: {cand.reason}</small>}
-                  {actions(it)}
-                </div>
-              </>
+              <div class="group">
+                <button class="group-head" onClick={() => toggleKey(g.name)}>
+                  <span>{gOpen ? '▾' : '▸'} {g.name}</span>
+                  <span class="muted">{g.slots.reduce((n, s) => n + s.rows.length, 0)}{gCand ? ` · 候補${gCand}` : ''}</span>
+                </button>
+                {gOpen && g.slots.map((sl) => {
+                  const k = `${g.name}|${sl.slot}`;
+                  const sOpen = openKeys.has(k);
+                  const sCand = sl.rows.filter((r) => isCand(r.item)).length;
+                  return (
+                    <div class="subgroup">
+                      <button class="group-head sub" onClick={() => toggleKey(k)}>
+                        <span>{sOpen ? '▾' : '▸'} {SLOT_NAMES[sl.slot]}</span>
+                        <span class="muted">{sl.rows.length}{sCand ? ` · 候補${sCand}` : ''}</span>
+                      </button>
+                      {sOpen && (
+                        <div class="list">
+                          {sl.rows.map(({ item: it, key }) => {
+                            const cand = isCand(it) ? armorCands.get(it.id) : undefined;
+                            return (
+                              <div class={['card', cand ? 'cand' : '', tagMap[it.id] === 'junk' ? 'junk' : ''].join(' ')}>
+                                <ItemTile item={it} extra={<div class="tile-sub">{ownerLabel(it, profile.characters)}{it.equipped ? '(装備中)' : ''}{tagMap[it.id] === 'keep' ? <span class="badge">残す</span> : null}{used.has(it.id) ? <span class="badge">ロードアウト使用中</span> : null}</div>} />
+                                <div class="armor-key">
+                                  <span class="tag-arch">{key.arch || '—'}<small class="arch-stats">({statName(key.primary)}・{statName(key.secondary)})</small></span>
+                                  <span>第3: <strong>{statName(key.third)}</strong></span>
+                                  <span>チューニング: <strong>{statName(key.tuning)}</strong></span>
+                                  <span class="muted">合計 {total(it)}</span>
+                                </div>
+                                {cand && <small class="warn">分解候補: {cand.reason}</small>}
+                                {actions(it)}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             );
           })}
         </div>

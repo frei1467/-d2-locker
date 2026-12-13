@@ -102,3 +102,5 @@ a { color: var(--accent); }
 .armor-key { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .85rem; margin: 4px 0; }
 .tag-arch { background: #1d3550; border-radius: 6px; padding: 0 6px; font-weight: 600; }
 .arch-stats { font-weight: 400; margin-left: 4px; color: var(--text); opacity: .8; }
+.subgroup { margin: 4px 0 4px 12px; }
+.group-head.sub { font-weight: 500; background: #181b20; }
