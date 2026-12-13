@@ -4,6 +4,7 @@ import type { Item, Profile } from '../types';
 
 /** キャラの1枠に置ける未装備アイテム数 */
 const SLOT_CAP = 9;
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const GEAR = [...WEAPON_BUCKETS, ...ARMOR_BUCKETS];
 
 export interface JunkPlan {
@@ -48,7 +49,7 @@ export function planJunk(p: Profile, isJunk: (i: Item) => boolean): JunkPlan {
 }
 
 /** 計画を実行する。保管庫が満杯の場合に備え、先に入れられる分だけ分解品をキャラへ移す */
-export async function runJunk(p: Profile, plan: JunkPlan, onStep: (msg: string) => void) {
+export async function runJunk(p: Profile, plan: JunkPlan, isJunk: (i: Item) => boolean, onStep: (msg: string) => void) {
   const errors: string[] = [];
   const free = (c: string, s: number) => SLOT_CAP - p.items.filter((i) => i.owner === c && i.slot === s && !i.equipped).length;
   const pending = [...plan.toChar];
@@ -70,11 +71,19 @@ export async function runJunk(p: Profile, plan: JunkPlan, onStep: (msg: string) 
   }
   await pushJunk();
   for (const t of pending) errors.push(`${t.item.def.n}: キャラの枠に空きがありません`);
-  for (const it of plan.unlock) {
-    if (it.owner === 'vault' || !it.locked) { done++; continue; }
+  // 最後に、キャラにある分解マーク品でロック中のものを全部解除する(計画時から状態が変わっていても拾う)
+  const toUnlock = p.items.filter((i) => GEAR.includes(i.slot) && i.owner !== 'vault' && i.locked && isJunk(i));
+  for (const it of toUnlock) {
     step(`${it.def.n} のロック解除`);
-    try { await setLock(p, it, false); } catch (e: any) { errors.push(`${it.def.n}: ${e.message}`); }
-    done++;
+    let err = '';
+    // 連続で叩くとBungie側で制限されるので、間隔を空けて最大4回まで再試行する
+    for (let attempt = 0; attempt < 4; attempt++) {
+      try { await setLock(p, it, false); err = ''; break; }
+      catch (e: any) { err = e.message; await wait(1000 * 2 ** attempt); }
+    }
+    if (err) errors.push(`${it.def.n}: ロック解除失敗 (${err})`);
+    await wait(400);
   }
+  done = total;
   return errors;
 }

@@ -216,7 +216,7 @@ export function VaultCleanup({ profile, manifest }: { profile: Profile; manifest
   const runJunkPlan = async () => {
     if (!junkPlan) return;
     setBusy('junk'); setJunkErr([]);
-    const errs = await runJunk(profile, junkPlan, setJunkMsg);
+    const errs = await runJunk(profile, junkPlan, (i) => tagMap[i.id] === 'junk', setJunkMsg);
     setJunkErr(errs); setJunkMsg(errs.length ? `完了(${errs.length}件失敗)` : '完了しました');
     setJunkPlan(null); setBusy(''); force((x) => x + 1);
   };
