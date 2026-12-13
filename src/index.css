@@ -104,3 +104,7 @@ a { color: var(--accent); }
 .arch-stats { font-weight: 400; margin-left: 4px; color: var(--text); opacity: .8; }
 .subgroup { margin: 4px 0 4px 12px; }
 .group-head.sub { font-weight: 500; background: #181b20; }
+.ergo-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0; }
+.ergo-box { background: #181b20; border-radius: 6px; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; }
+.ergo-val { display: flex; gap: 6px; align-items: center; font-weight: 700; }
+.dup-mark { background: #3a2a10; color: #f0b85a; border-radius: 6px; padding: 4px 8px; font-weight: 600; font-size: .85rem; margin: 4px 0; }

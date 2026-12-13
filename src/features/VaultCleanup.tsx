@@ -168,7 +168,9 @@ export function VaultCleanup({ profile, manifest }: { profile: Profile; manifest
         || (a.items[0].def.tn ?? '').localeCompare(b.items[0].def.tn ?? '', 'ja') || a.name.localeCompare(b.name, 'ja'));
   }, [profile, vaultOnly, hideLocked]);
   const ergo = useMemo(() => profile.items.filter((w) => w.perkColumns && isErgo(w) && visible(w)), [profile, vaultOnly, hideLocked]);
-  const ergoKey = (w: Item) => [w.frame ? manifest.items[w.frame]?.n : '', ...w.perkColumns!.flat().map((h) => manifest.items[h]?.n).sort()].join('|');
+  // エルゴ・スム: フレーム(内在)とメインパーク(特性列の現在のパーク)で比べる
+  const ergoMain = (w: Item) => w.perkColumns!.filter((c) => manifest.items[c[0]]?.pc === 'frames').map((c) => c[0]);
+  const ergoKey = (w: Item) => [w.frame ? manifest.items[w.frame]?.n : '', ...ergoMain(w).map((h) => manifest.items[h]?.n).sort()].join('|');
   const ergoCount = useMemo(() => {
     const c = new Map<string, number>();
     for (const w of profile.items) if (w.perkColumns && isErgo(w)) c.set(ergoKey(w), (c.get(ergoKey(w)) ?? 0) + 1);
@@ -371,14 +373,25 @@ export function VaultCleanup({ profile, manifest }: { profile: Profile; manifest
 
       {kind === 'ergo' && (
         <div class="list">
-          <p class="muted">フレームとパークの組み合わせが同じものが2つ以上あると「重複」と表示します。</p>
+          <p class="muted">フレームとメインパークの組み合わせ順に並べ、同じ組み合わせが2本以上あるものに印を付けます。</p>
           {ergo.length === 0 && <p class="muted">エルゴ・スムを持っていません。</p>}
           {ergo.sort((a, b) => ergoKey(a).localeCompare(ergoKey(b), 'ja')).map((w) => {
             const n = ergoCount.get(ergoKey(w)) ?? 0;
+            const main = ergoMain(w);
             return (
               <div class={['card', n > 1 ? 'cand' : '', tagMap[w.id] === 'junk' ? 'junk' : ''].join(' ')}>
-                <ItemTile item={w} extra={<div class="tile-sub">{ownerLabel(w, profile.characters)}{w.equipped ? '(装備中)' : ''}{n > 1 ? <span class="badge">重複 ×{n}</span> : null}</div>} />
-                {perkCols(w)}
+                <ItemTile item={w} extra={<div class="tile-sub">{ownerLabel(w, profile.characters)}{w.equipped ? '(装備中)' : ''}</div>} />
+                <div class="ergo-row">
+                  <div class="ergo-box">
+                    <small class="muted">フレーム</small>
+                    {w.frame ? <span class="ergo-val" title={manifest.items[w.frame]?.d}><Icon def={manifest.items[w.frame]} size={32} /> {manifest.items[w.frame]?.n}</span> : <span class="muted">—</span>}
+                  </div>
+                  <div class="ergo-box">
+                    <small class="muted">メインパーク</small>
+                    {main.length ? main.map((h) => <span class="ergo-val" title={manifest.items[h]?.d}><Icon def={manifest.items[h]} size={32} /> {manifest.items[h]?.n}</span>) : <span class="muted">—</span>}
+                  </div>
+                </div>
+                {n > 1 && <div class="dup-mark">⚠ フレームとメインパークが同じものが {n} 本あります</div>}
                 {actions(w)}
               </div>
             );
