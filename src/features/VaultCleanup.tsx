@@ -249,7 +249,7 @@ export function VaultCleanup({ profile, manifest }: { profile: Profile; manifest
         {junkErr.length > 0 && <ul class="error">{junkErr.map((e) => <li>{e}</li>)}</ul>}
         {junkPlan && (
           <div class="card">
-            <p>分解マーク品をキャラへ移してロックを解除し、それ以外の未装備の武器・防具を保管庫へ入れます。移動先は最後に遊んだキャラ以外を優先します(防具は同じクラスのキャラのみ)。</p>
+            <p>分解マーク品をキャラへ移してロックを解除し、それ以外の未装備の武器・防具を保管庫へ入れます。移動先は、防具はそれを装備できない別クラスのキャラを優先し、武器は最後に遊んだキャラ以外を優先します。</p>
             <ul>
               <li>保管庫へ入れる: {junkPlan.toVault.length} 個</li>
               {charOrder(profile).map((c) => {

@@ -35,8 +35,10 @@ export function planJunk(p: Profile, isJunk: (i: Item) => boolean): JunkPlan {
   const noRoom: Item[] = [];
   for (const it of junk.filter((i) => i.owner === 'vault')) {
     const cl = it.def.cl;
-    const armor = ARMOR_BUCKETS.includes(it.slot);
-    const c = order.find((c) => (!armor || cl === undefined || cl === 3 || cl === c.classType) && (used.get(key(c.id, it.slot)) ?? 0) < SLOT_CAP);
+    const armor = ARMOR_BUCKETS.includes(it.slot) && cl !== undefined && cl !== 3;
+    // 防具は装備できない(別クラスの)キャラを優先し、空きがなければ同じクラスのキャラへ
+    const prefs = armor ? [...order.filter((c) => c.classType !== cl), ...order.filter((c) => c.classType === cl)] : order;
+    const c = prefs.find((c) => (used.get(key(c.id, it.slot)) ?? 0) < SLOT_CAP);
     if (!c) { noRoom.push(it); continue; }
     used.set(key(c.id, it.slot), (used.get(key(c.id, it.slot)) ?? 0) + 1);
     toChar.push({ item: it, to: c.id });
