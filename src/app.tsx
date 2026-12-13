@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { getToken, handleRedirect, logout, startLogin } from './api/auth';
+import { autoRelogin, getToken, hadToken, handleRedirect, logout, startLogin, tokenRemaining } from './api/auth';
 import { AuthError } from './api/bungie';
 import { loadMembership, loadProfile } from './api/profile';
 import { Loadouts } from './features/loadouts/Loadouts';
@@ -31,7 +31,7 @@ export function App() {
       setProfile(await loadProfile(m, membership));
       setError('');
     } catch (e: any) {
-      if (e instanceof AuthError) { logout(); setLoggedIn(false); }
+      if (e instanceof AuthError) { if (autoRelogin()) return; logout(); setLoggedIn(false); }
       setError(e.message);
     }
     setLoading('');
@@ -42,7 +42,7 @@ export function App() {
       try {
         if (await handleRedirect()) setLoggedIn(true);
       } catch (e: any) { setError(e.message); }
-      if (!getToken()) return;
+      if (!getToken()) { if (hadToken()) autoRelogin(); return; }
       setLoading('アイテム定義を読み込み中…');
       try {
         const m = await loadManifest('ja');
@@ -53,6 +53,15 @@ export function App() {
   }, [loggedIn]);
 
   useEffect(() => { location.hash = tab; }, [tab]);
+
+  // 画面に戻ってきたとき、期限切れ間近なら先に再ログインしておく(操作中に切れないように)
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && hadToken() && tokenRemaining() < 10 * 60_000) autoRelogin();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, []);
 
   if (!loggedIn) {
     return (
