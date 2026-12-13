@@ -111,3 +111,4 @@ a { color: var(--accent); }
 .ergo-others { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
 .ergo-others > small { width: 100%; }
 .perk-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 2px; border-radius: 12px; background: #2a2f3a; font-size: 12px; }
+.perk-chip.on { background: #3b5b8a; outline: 1px solid #7fb0ff; }

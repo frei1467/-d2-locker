@@ -397,12 +397,17 @@ export function VaultCleanup({ profile, manifest }: { profile: Profile; manifest
                   <div class="ergo-box"><small class="muted">フレーム</small>{val(p.frame)}</div>
                   <div class="ergo-box"><small class="muted">メインパーク</small>{val(p.main)}</div>
                 </div>
-                {p.others.length > 0 && (
-                  <div class="ergo-others">
-                    <small class="muted">その他のパーク</small>
-                    {p.others.map((h) => <span class="perk-chip" title={manifest.items[h]?.d}><Icon def={manifest.items[h]} size={20} /> {manifest.items[h]?.n}</span>)}
-                  </div>
-                )}
+                {(() => {
+                  const cols = (w.perkColumns ?? []).filter((c) => !c.some((h) => h === p.frame || h === p.main || /トランセンデンス|決闘者|Transcendent/i.test(manifest.items[h]?.n ?? '')));
+                  const cur = new Set(w.plugs ?? []);
+                  const label = (pc?: string) => pc === 'blades' ? '刃' : pc === 'guards' ? 'ガード' : pc === 'origins' ? '起源' : 'パーク';
+                  return cols.length > 0 && cols.map((c) => (
+                    <div class="ergo-others">
+                      <small class="muted">{label(manifest.items[c[0]]?.pc)}({c.length}種)</small>
+                      {c.map((h) => <span class={'perk-chip' + (cur.has(h) ? ' on' : '')} title={manifest.items[h]?.d}><Icon def={manifest.items[h]} size={20} /> {manifest.items[h]?.n}</span>)}
+                    </div>
+                  ));
+                })()}
                 {n > 1 && <div class="dup-mark">⚠ フレームとメインパークが同じものが {n} 本あります</div>}
                 {actions(w)}
               </div>
