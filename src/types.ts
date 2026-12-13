@@ -11,7 +11,7 @@ export interface Manifest {
   breakers?: Record<string, { n: string; i: string }>;
 }
 
-export interface Character { id: string; classType: number; light: number; emblem?: string }
+export interface Character { id: string; classType: number; light: number; emblem?: string; lastPlayed?: number }
 
 export type Owner = 'vault' | string; // characterId
 

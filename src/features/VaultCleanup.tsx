@@ -5,6 +5,7 @@ import { loadouts, tags as tagStore, type Tag } from '../store';
 import type { Item, Manifest, Profile } from '../types';
 import { Icon, ItemTile, ownerLabel } from '../ui';
 import { AutoCleanup } from './AutoCleanup';
+import { charOrder, planJunk, runJunk, type JunkPlan } from './junkTransfer';
 
 interface Candidate { item: Item; reason: string; better: Item }
 
@@ -209,6 +210,16 @@ export function VaultCleanup({ profile, manifest }: { profile: Profile; manifest
     catch (e: any) { setMoveMsg({ id: it.id, msg: e.message }); }
     setBusy(''); force((x) => x + 1);
   };
+  const [junkPlan, setJunkPlan] = useState<JunkPlan | null>(null);
+  const [junkMsg, setJunkMsg] = useState('');
+  const [junkErr, setJunkErr] = useState<string[]>([]);
+  const runJunkPlan = async () => {
+    if (!junkPlan) return;
+    setBusy('junk'); setJunkErr([]);
+    const errs = await runJunk(profile, junkPlan, setJunkMsg);
+    setJunkErr(errs); setJunkMsg(errs.length ? `完了(${errs.length}件失敗)` : '完了しました');
+    setJunkPlan(null); setBusy(''); force((x) => x + 1);
+  };
   const actions = (it: Item) => (
     <>
     <div class="row">
@@ -231,6 +242,30 @@ export function VaultCleanup({ profile, manifest }: { profile: Profile; manifest
     <section>
       <div class="panel">
         <p>保管庫: <strong>{vaultCount}</strong> 個 / 分解候補: 武器 {weaponCands.length} · 防具 {armorCands.size}</p>
+        <div class="row">
+          <button disabled={busy === 'junk'} onClick={() => { setJunkMsg(''); setJunkErr([]); setJunkPlan(planJunk(profile, (i) => tagMap[i.id] === 'junk')); }}>分解マーク品をキャラへ集める</button>
+          {junkMsg && <span class="status">{junkMsg}</span>}
+        </div>
+        {junkErr.length > 0 && <ul class="error">{junkErr.map((e) => <li>{e}</li>)}</ul>}
+        {junkPlan && (
+          <div class="card">
+            <p>分解マーク品をキャラへ移してロックを解除し、それ以外の未装備の武器・防具を保管庫へ入れます。移動先は最後に遊んだキャラ以外を優先します(防具は同じクラスのキャラのみ)。</p>
+            <ul>
+              <li>保管庫へ入れる: {junkPlan.toVault.length} 個</li>
+              {charOrder(profile).map((c) => {
+                const n = junkPlan.toChar.filter((t) => t.to === c.id).length;
+                return n > 0 && <li>{CLASS_NAMES[c.classType]}へ移す分解マーク品: {n} 個</li>;
+              })}
+              <li>ロック解除: {junkPlan.unlock.length} 個</li>
+              {junkPlan.noRoom.length > 0 && <li class="error">キャラの枠に空きがなく保管庫に残る分解マーク品: {junkPlan.noRoom.length} 個</li>}
+            </ul>
+            <p class="muted">装備中のアイテムは動かしません。</p>
+            <div class="row">
+              <button class="primary" disabled={busy === 'junk'} onClick={runJunkPlan}>実行</button>
+              <button class="ghost" disabled={busy === 'junk'} onClick={() => setJunkPlan(null)}>やめる</button>
+            </div>
+          </div>
+        )}
         <div class="row">
           <button class={kind === 'armor' ? 'on' : ''} onClick={() => setKind('armor')}>防具</button>
           <button class={kind === 'exoticClass' ? 'on' : ''} onClick={() => setKind('exoticClass')}>エキゾクラスアイテム</button>

@@ -23,7 +23,7 @@ export async function loadProfile(m: Manifest, mem?: { membershipType: number; m
   const r = await bungie<any>(`/Destiny2/${membershipType}/Profile/${membershipId}/?components=${COMPONENTS}`);
 
   const characters: Character[] = Object.values<any>(r.characters?.data ?? {}).map((c) => ({
-    id: c.characterId, classType: c.classType, light: c.light, emblem: c.emblemPath,
+    id: c.characterId, classType: c.classType, light: c.light, emblem: c.emblemPath, lastPlayed: Date.parse(c.dateLastPlayed) || 0,
   })).sort((a, b) => a.classType - b.classType);
 
   const comp = r.itemComponents ?? {};
