@@ -72,6 +72,7 @@ export async function loadProfile(m: Manifest, mem?: { membershipType: number; m
       });
       item.perkColumns = cols;
       item.frame = sk.map((s) => s.plugHash).find((h) => h && m.items[h]?.pc === 'intrinsics');
+      item.plugs = sk.map((s) => s.plugHash).filter((h) => h);
       if (!inst.breakerType && item.frame && m.items[item.frame]?.bk) item.breaker = m.items[item.frame].bk;
     } else {
       const st = stats[raw.itemInstanceId]?.stats ?? {};

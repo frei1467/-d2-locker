@@ -108,3 +108,6 @@ a { color: var(--accent); }
 .ergo-box { background: #181b20; border-radius: 6px; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; }
 .ergo-val { display: flex; gap: 6px; align-items: center; font-weight: 700; }
 .dup-mark { background: #3a2a10; color: #f0b85a; border-radius: 6px; padding: 4px 8px; font-weight: 600; font-size: .85rem; margin: 4px 0; }
+.ergo-others { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
+.ergo-others > small { width: 100%; }
+.perk-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 2px; border-radius: 12px; background: #2a2f3a; font-size: 12px; }

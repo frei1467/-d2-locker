@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'preact/hooks';
-import { ARMOR_BUCKETS, BUCKETS, CLASS_NAMES, SLOT_NAMES, STATS, TIER_EXOTIC, WEAPON_BUCKETS } from '../config';
+import { ARMOR_BUCKETS, BUCKETS, PERK_PC, CLASS_NAMES, SLOT_NAMES, STATS, TIER_EXOTIC, WEAPON_BUCKETS } from '../config';
 import { moveItem, setLock } from '../api/actions';
 import { loadouts, tags as tagStore, type Tag } from '../store';
 import type { Item, Manifest, Profile } from '../types';
@@ -169,8 +169,19 @@ export function VaultCleanup({ profile, manifest }: { profile: Profile; manifest
   }, [profile, vaultOnly, hideLocked]);
   const ergo = useMemo(() => profile.items.filter((w) => w.perkColumns && isErgo(w) && visible(w)), [profile, vaultOnly, hideLocked]);
   // エルゴ・スム: フレーム(内在)とメインパーク(特性列の現在のパーク)で比べる
-  const ergoMain = (w: Item) => w.perkColumns!.filter((c) => manifest.items[c[0]]?.pc === 'frames').map((c) => c[0]);
-  const ergoKey = (w: Item) => [w.frame ? manifest.items[w.frame]?.n : '', ...ergoMain(w).map((h) => manifest.items[h]?.n).sort()].join('|');
+  /** エルゴ・スムの装着プラグを フレーム / メインパーク / その他 に分ける(共通のトランセンデンス決闘者は除外) */
+  const ergoParts = (w: Item) => {
+    const hs = [...new Set(w.plugs ?? [])].filter((h) => {
+      const d = manifest.items[h];
+      if (!d?.n || /トランセンデンス|決闘者|Transcendent/i.test(d.n)) return false;
+      return d.pc === 'intrinsics' || PERK_PC.test(d.pc ?? '') || /exotic/i.test(d.pc ?? '') && !/masterwork|empty/i.test(d.pc ?? '');
+    });
+    const frame = hs.find((h) => /フレーム|Frame/i.test(manifest.items[h].n));
+    const main = hs.find((h) => h !== frame && /^(frames|intrinsics)$|exotic/i.test(manifest.items[h].pc ?? ''));
+    const others = hs.filter((h) => h !== frame && h !== main);
+    return { frame, main, others };
+  };
+  const ergoKey = (w: Item) => { const p = ergoParts(w); return [p.frame ? manifest.items[p.frame].n : '', p.main ? manifest.items[p.main].n : ''].join('|'); };
   const ergoCount = useMemo(() => {
     const c = new Map<string, number>();
     for (const w of profile.items) if (w.perkColumns && isErgo(w)) c.set(ergoKey(w), (c.get(ergoKey(w)) ?? 0) + 1);
@@ -377,20 +388,21 @@ export function VaultCleanup({ profile, manifest }: { profile: Profile; manifest
           {ergo.length === 0 && <p class="muted">エルゴ・スムを持っていません。</p>}
           {ergo.sort((a, b) => ergoKey(a).localeCompare(ergoKey(b), 'ja')).map((w) => {
             const n = ergoCount.get(ergoKey(w)) ?? 0;
-            const main = ergoMain(w);
+            const p = ergoParts(w);
+            const val = (h?: number) => h ? <span class="ergo-val" title={manifest.items[h]?.d}><Icon def={manifest.items[h]} size={32} /> {manifest.items[h]?.n}</span> : <span class="muted">—</span>;
             return (
               <div class={['card', n > 1 ? 'cand' : '', tagMap[w.id] === 'junk' ? 'junk' : ''].join(' ')}>
                 <ItemTile item={w} extra={<div class="tile-sub">{ownerLabel(w, profile.characters)}{w.equipped ? '(装備中)' : ''}</div>} />
                 <div class="ergo-row">
-                  <div class="ergo-box">
-                    <small class="muted">フレーム</small>
-                    {w.frame ? <span class="ergo-val" title={manifest.items[w.frame]?.d}><Icon def={manifest.items[w.frame]} size={32} /> {manifest.items[w.frame]?.n}</span> : <span class="muted">—</span>}
-                  </div>
-                  <div class="ergo-box">
-                    <small class="muted">メインパーク</small>
-                    {main.length ? main.map((h) => <span class="ergo-val" title={manifest.items[h]?.d}><Icon def={manifest.items[h]} size={32} /> {manifest.items[h]?.n}</span>) : <span class="muted">—</span>}
-                  </div>
+                  <div class="ergo-box"><small class="muted">フレーム</small>{val(p.frame)}</div>
+                  <div class="ergo-box"><small class="muted">メインパーク</small>{val(p.main)}</div>
                 </div>
+                {p.others.length > 0 && (
+                  <div class="ergo-others">
+                    <small class="muted">その他のパーク</small>
+                    {p.others.map((h) => <span class="perk-chip" title={manifest.items[h]?.d}><Icon def={manifest.items[h]} size={20} /> {manifest.items[h]?.n}</span>)}
+                  </div>
+                )}
                 {n > 1 && <div class="dup-mark">⚠ フレームとメインパークが同じものが {n} 本あります</div>}
                 {actions(w)}
               </div>

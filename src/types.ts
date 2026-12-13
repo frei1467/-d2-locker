@@ -30,6 +30,8 @@ export interface Item {
   breaker?: number;
   /** 武器: アーキタイプ(内在パーク) */
   frame?: number;
+  /** 装着中の全プラグ(エルゴ・スムの判定用) */
+  plugs?: number[];
   /** 防具: アーキタイプ(プラグ) */
   archetype?: number;
   /** 防具: 主・副・第3ステータス(STATSの番号) */
