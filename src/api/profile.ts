@@ -47,6 +47,7 @@ export async function loadProfile(m: Manifest, mem?: { membershipType: number; m
       owner,
       equipped,
       locked: (raw.state & 1) === 1,
+      masterwork: (raw.state & 4) === 4,
       power: inst.primaryStat?.value ?? 0,
       gearTier: inst.gearTier ?? 0,
       slot,

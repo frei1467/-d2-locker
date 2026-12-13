@@ -10,7 +10,10 @@ export function ItemTile({ item, onClick, extra }: { item: Item; onClick?: () =>
   const cls = ['tile', item.def.t === TIER_EXOTIC ? 'exotic' : '', item.equipped ? 'equipped' : ''].join(' ');
   return (
     <div class={cls} onClick={onClick}>
-      <Icon def={item.def} />
+      <span class={'icon-wrap' + (item.masterwork ? ' mw' : '')} title={item.masterwork ? 'マスターワーク済み' : undefined}>
+        <Icon def={item.def} />
+        {item.masterwork && <span class="mw-badge">MW</span>}
+      </span>
       <div class="tile-body">
         <div class="tile-name">{item.locked ? '🔒 ' : ''}{item.def.n}</div>
         <div class="tile-sub">{item.def.tn}{item.power ? ` · ${item.power}` : ''}{item.gearTier ? ` · T${item.gearTier}` : ''}</div>

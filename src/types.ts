@@ -22,6 +22,8 @@ export interface Item {
   owner: Owner;
   equipped: boolean;
   locked: boolean;
+  /** マスターワーク済み */
+  masterwork?: boolean;
   power: number;
   gearTier: number;
   slot: number;            // bucketTypeHash of real slot

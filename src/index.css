@@ -112,3 +112,6 @@ a { color: var(--accent); }
 .ergo-others > small { width: 100%; }
 .perk-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 2px; border-radius: 12px; background: #2a2f3a; font-size: 12px; }
 .perk-chip.on { background: #3b5b8a; outline: 1px solid #7fb0ff; }
+.icon-wrap { position: relative; display: inline-flex; flex-shrink: 0; }
+.icon-wrap.mw .icon { outline: 2px solid #f5c542; box-shadow: 0 0 6px #f5c54299; }
+.mw-badge { position: absolute; right: -4px; bottom: -4px; background: #f5c542; color: #1a1a1a; font-size: 9px; font-weight: 700; line-height: 1; padding: 2px 3px; border-radius: 3px; }
