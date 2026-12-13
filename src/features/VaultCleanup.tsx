@@ -290,7 +290,15 @@ export function VaultCleanup({ profile, manifest }: { profile: Profile; manifest
             const cand = armorCands.get(it.id);
             return (
               <div class={['card', dup ? 'cand' : '', tagMap[it.id] === 'junk' ? 'junk' : ''].join(' ')}>
-                <ItemTile item={it} extra={<div class="tile-sub">{ownerLabel(it, profile.characters)} · 合計 {total(it)}</div>} />
+                <ItemTile item={it} extra={<div class="tile-sub">{ownerLabel(it, profile.characters)}{it.equipped ? '(装備中)' : ''}</div>} />
+                {(() => { const key = armorKey(it, manifest); return (
+                  <div class="armor-key">
+                    <span class="tag-arch">{key.arch || '—'}<small class="arch-stats">({statName(key.primary)}・{statName(key.secondary)})</small></span>
+                    <span>第3: <strong>{statName(key.third)}</strong></span>
+                    <span>チューニング: <strong>{statName(key.tuning)}</strong></span>
+                    <span class="muted">合計 {total(it)}</span>
+                  </div>
+                ); })()}
                 <div class="row">
                   {(it.exoticPerks ?? []).map((h) => <span class="perk" title={manifest.items[h]?.d}><Icon def={manifest.items[h]} size={24} /> {manifest.items[h]?.n}</span>)}
                   {dup && <span class="badge">重複 ×{perkCount.get(combo)}</span>}
