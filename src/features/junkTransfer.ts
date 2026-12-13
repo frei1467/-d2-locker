@@ -56,9 +56,23 @@ export async function runJunk(p: Profile, plan: JunkPlan, isJunk: (i: Item) => b
   let done = 0;
   const total = plan.toVault.length + plan.toChar.length + plan.unlock.length;
   const step = (m: string) => onStep(`(${done}/${total}) ${m}`);
+  let unlocked = 0;
+  // ロック解除。連続で叩くとBungie側で制限されるので、間隔を空けて最大4回まで再試行する
+  const unlock = async (it: Item) => {
+    if (!it.locked) return;
+    step(`${it.def.n} のロック解除`);
+    let err = '';
+    for (let attempt = 0; attempt < 4; attempt++) {
+      try { await setLock(p, it, false); err = ''; break; }
+      catch (e: any) { err = e.message; await wait(1000 * 2 ** attempt); }
+    }
+    if (err) errors.push(`${it.def.n}: ロック解除失敗 (${err})`); else unlocked++;
+    await wait(400);
+  };
   const pushJunk = async () => {
     for (const t of [...pending]) {
       if (free(t.to, t.item.slot) <= 0) continue;
+      await unlock(t.item);  // 移動する前に1個ずつロック解除
       try { await moveItem(p, t.item, t.to, step); } catch (e: any) { errors.push(`${t.item.def.n}: ${e.message}`); }
       pending.splice(pending.indexOf(t), 1);
       done++;
@@ -71,19 +85,8 @@ export async function runJunk(p: Profile, plan: JunkPlan, isJunk: (i: Item) => b
   }
   await pushJunk();
   for (const t of pending) errors.push(`${t.item.def.n}: キャラの枠に空きがありません`);
-  // 最後に、キャラにある分解マーク品でロック中のものを全部解除する(計画時から状態が変わっていても拾う)
-  const toUnlock = p.items.filter((i) => GEAR.includes(i.slot) && i.owner !== 'vault' && i.locked && isJunk(i));
-  for (const it of toUnlock) {
-    step(`${it.def.n} のロック解除`);
-    let err = '';
-    // 連続で叩くとBungie側で制限されるので、間隔を空けて最大4回まで再試行する
-    for (let attempt = 0; attempt < 4; attempt++) {
-      try { await setLock(p, it, false); err = ''; break; }
-      catch (e: any) { err = e.message; await wait(1000 * 2 ** attempt); }
-    }
-    if (err) errors.push(`${it.def.n}: ロック解除失敗 (${err})`);
-    await wait(400);
-  }
+  // 元からキャラにあった分解マーク品など、残っているロックも解除する
+  for (const it of p.items.filter((i) => GEAR.includes(i.slot) && i.owner !== 'vault' && i.locked && isJunk(i))) await unlock(it);
   done = total;
-  return errors;
+  return { errors, unlocked };
 }

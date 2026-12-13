@@ -216,8 +216,8 @@ export function VaultCleanup({ profile, manifest }: { profile: Profile; manifest
   const runJunkPlan = async () => {
     if (!junkPlan) return;
     setBusy('junk'); setJunkErr([]);
-    const errs = await runJunk(profile, junkPlan, (i) => tagMap[i.id] === 'junk', setJunkMsg);
-    setJunkErr(errs); setJunkMsg(errs.length ? `完了(${errs.length}件失敗)` : '完了しました');
+    const { errors: errs, unlocked } = await runJunk(profile, junkPlan, (i) => tagMap[i.id] === 'junk', setJunkMsg);
+    setJunkErr(errs); setJunkMsg(`完了: ロック解除 ${unlocked} 件${errs.length ? ` / 失敗 ${errs.length} 件` : ''}`);
     setJunkPlan(null); setBusy(''); force((x) => x + 1);
   };
   const actions = (it: Item) => (
