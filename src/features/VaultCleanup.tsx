@@ -3,8 +3,9 @@ import { ARMOR_BUCKETS, BUCKETS, PERK_PC, CLASS_NAMES, SLOT_NAMES, STATS, TIER_E
 import { moveItem, setLock } from '../api/actions';
 import { loadouts, tags as tagStore, type Tag } from '../store';
 import type { Item, Manifest, Profile } from '../types';
-import { Icon, ItemTile, ownerLabel } from '../ui';
+import { DmgBreaker, Icon, ItemTile, ownerLabel } from '../ui';
 import { AutoCleanup } from './AutoCleanup';
+import { ItemDetail, traitCols } from './ItemDetail';
 import { charOrder, planJunk, runJunk, type JunkPlan } from './junkTransfer';
 
 interface Candidate { item: Item; reason: string; better: Item }
@@ -188,14 +189,28 @@ export function VaultCleanup({ profile, manifest }: { profile: Profile; manifest
     for (const w of profile.items) if (w.perkColumns && isErgo(w)) c.set(ergoKey(w), (c.get(ergoKey(w)) ?? 0) + 1);
     return c;
   }, [profile, manifest]);
-  const perkCols = (w: Item) => (
-    <div class="perk-cols">
-      {w.frame && <div class="perk-col"><span class="perk"><Icon def={manifest.items[w.frame]} size={22} /> {manifest.items[w.frame]?.n}</span></div>}
-      {w.perkColumns!.map((col) => (
-        <div class="perk-col">{col.map((h) => <span class="perk" title={manifest.items[h]?.d}><Icon def={manifest.items[h]} size={22} /> {manifest.items[h]?.n}</span>)}</div>
-      ))}
-    </div>
-  );
+  const [detail, setDetail] = useState<Item | null>(null);
+  /** 武器整理用: アーキタイプ・属性・対チャンピオンと、左右の特性列 */
+  const perkCols = (w: Item) => {
+    const cols = traitCols(w, manifest);
+    return (
+      <div class="weapon-sum">
+        <div class="row">
+          {w.frame && <span class="tag-arch" title={manifest.items[w.frame]?.d}>{manifest.items[w.frame]?.n}</span>}
+          <DmgBreaker m={manifest} dmg={w.damageType} breaker={w.breaker} />
+        </div>
+        <div class="perk-cols">
+          {cols.map((col, i) => (
+            <div class="perk-col">
+              <small class="muted">{cols.length === 2 ? (i === 0 ? '左' : '右') : `特性${i + 1}`}</small>
+              {col.map((h, j) => <span class={'perk' + (j === 0 ? ' on' : '')} title={manifest.items[h]?.d}><Icon def={manifest.items[h]} size={22} /> {manifest.items[h]?.n}</span>)}
+            </div>
+          ))}
+        </div>
+        <button class="ghost small" onClick={() => setDetail(w)}>詳細(全列)</button>
+      </div>
+    );
+  };
 
   const tag = (id: string, t: Tag | null) => { tagStore.set(id, t); setTagMap(tagStore.all()); };
   const toggleLock = async (it: Item) => {
@@ -338,7 +353,7 @@ export function VaultCleanup({ profile, manifest }: { profile: Profile; manifest
                             const cand = isCand(it) ? armorCands.get(it.id) : undefined;
                             return (
                               <div class={['card', cand ? 'cand' : '', tagMap[it.id] === 'junk' ? 'junk' : ''].join(' ')}>
-                                <ItemTile item={it} extra={<div class="tile-sub">{ownerLabel(it, profile.characters)}{it.equipped ? '(装備中)' : ''}{tagMap[it.id] === 'keep' ? <span class="badge">残す</span> : null}{used.has(it.id) ? <span class="badge">ロードアウト使用中</span> : null}</div>} />
+                                <ItemTile item={it} onClick={() => setDetail(it)} extra={<div class="tile-sub">{ownerLabel(it, profile.characters)}{it.equipped ? '(装備中)' : ''}{tagMap[it.id] === 'keep' ? <span class="badge">残す</span> : null}{used.has(it.id) ? <span class="badge">ロードアウト使用中</span> : null}</div>} />
                                 <div class="armor-key">
                                   <span class="tag-arch">{key.arch || '—'}<small class="arch-stats">({statName(key.primary)}・{statName(key.secondary)})</small></span>
                                   <span>第3: <strong>{statName(key.third)}</strong></span>
@@ -372,7 +387,7 @@ export function VaultCleanup({ profile, manifest }: { profile: Profile; manifest
             const cand = armorCands.get(it.id);
             return (
               <div class={['card', dup ? 'cand' : '', tagMap[it.id] === 'junk' ? 'junk' : ''].join(' ')}>
-                <ItemTile item={it} extra={<div class="tile-sub">{ownerLabel(it, profile.characters)}{it.equipped ? '(装備中)' : ''}</div>} />
+                <ItemTile item={it} onClick={() => setDetail(it)} extra={<div class="tile-sub">{ownerLabel(it, profile.characters)}{it.equipped ? '(装備中)' : ''}</div>} />
                 {(() => { const key = armorKey(it, manifest); return (
                   <div class="armor-key">
                     <span class="tag-arch">{key.arch || '—'}<small class="arch-stats">({statName(key.primary)}・{statName(key.secondary)})</small></span>
@@ -404,7 +419,7 @@ export function VaultCleanup({ profile, manifest }: { profile: Profile; manifest
                   const reason = candReason.get(w.id);
                   return (
                     <div class={['card', reason ? 'cand' : '', tagMap[w.id] === 'junk' ? 'junk' : ''].join(' ')}>
-                      <ItemTile item={w} extra={<div class="tile-sub">{ownerLabel(w, profile.characters)}{w.equipped ? '(装備中)' : ''}{tagMap[w.id] === 'keep' ? <span class="badge">残す</span> : null}{used.has(w.id) ? <span class="badge">ロードアウト使用中</span> : null}</div>} />
+                      <ItemTile item={w} onClick={() => setDetail(w)} extra={<div class="tile-sub">{ownerLabel(w, profile.characters)}{w.equipped ? '(装備中)' : ''}{tagMap[w.id] === 'keep' ? <span class="badge">残す</span> : null}{used.has(w.id) ? <span class="badge">ロードアウト使用中</span> : null}</div>} />
                       {perkCols(w)}
                       {reason && <small class="warn">分解候補: {reason}</small>}
                       {actions(w)}
@@ -427,7 +442,7 @@ export function VaultCleanup({ profile, manifest }: { profile: Profile; manifest
             const val = (h?: number) => h ? <span class="ergo-val" title={manifest.items[h]?.d}><Icon def={manifest.items[h]} size={32} /> {manifest.items[h]?.n}</span> : <span class="muted">—</span>;
             return (
               <div class={['card', n > 1 ? 'cand' : '', tagMap[w.id] === 'junk' ? 'junk' : ''].join(' ')}>
-                <ItemTile item={w} extra={<div class="tile-sub">{ownerLabel(w, profile.characters)}{w.equipped ? '(装備中)' : ''}</div>} />
+                <ItemTile item={w} onClick={() => setDetail(w)} extra={<div class="tile-sub">{ownerLabel(w, profile.characters)}{w.equipped ? '(装備中)' : ''}</div>} />
                 <div class="ergo-row">
                   <div class="ergo-box"><small class="muted">フレーム</small>{val(p.frame)}</div>
                   <div class="ergo-box"><small class="muted">メインパーク</small>{val(p.main)}</div>
@@ -450,6 +465,7 @@ export function VaultCleanup({ profile, manifest }: { profile: Profile; manifest
           })}
         </div>
       )}
+      {detail && <ItemDetail item={detail} manifest={manifest} profile={profile} onClose={() => setDetail(null)} />}
     </section>
   );
 }

@@ -115,3 +115,12 @@ a { color: var(--accent); }
 .icon-wrap { position: relative; display: inline-flex; flex-shrink: 0; }
 .icon-wrap.mw .icon { outline: 2px solid #f5c542; box-shadow: 0 0 6px #f5c54299; }
 .mw-badge { position: absolute; right: -4px; bottom: -4px; background: #f5c542; color: #1a1a1a; font-size: 9px; font-weight: 700; line-height: 1; padding: 2px 3px; border-radius: 3px; }
+.weapon-sum { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; }
+.perk.on { color: #fff; font-weight: 600; }
+button.small { padding: 2px 8px; font-size: 12px; align-self: flex-start; }
+.detail-head { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; }
+.detail-col { margin-bottom: 8px; }
+.modal-body h3 { font-size: .9rem; margin: 10px 0 4px; color: var(--muted); }
+.detail-perk { display: flex; gap: 8px; align-items: flex-start; padding: 4px 6px; border-radius: 6px; opacity: .6; }
+.detail-perk.on { opacity: 1; background: #2a3445; }
+.detail-perk p { margin: 2px 0 0; font-size: .8rem; }
