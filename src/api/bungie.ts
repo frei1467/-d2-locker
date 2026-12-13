@@ -5,7 +5,7 @@ export class AuthError extends Error {}
 
 export async function bungie<T = any>(path: string, body?: unknown): Promise<T> {
   const token = getToken();
-  if (!token) { autoRelogin(); throw new AuthError('ログインの有効期限が切れました');
+  if (!token) { autoRelogin(); throw new AuthError('ログインの有効期限が切れました'); }
   const res = await fetch(`${BUNGIE}/Platform${path}`, {
     method: body === undefined ? 'GET' : 'POST',
     headers: {
